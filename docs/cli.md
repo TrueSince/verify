@@ -4,6 +4,8 @@ Run the verifier from a trusted checkout pinned to a reviewed revision. Use prot
 
 ## Commands
 
+Run `./truesince init privacy` to create a project with a fictional, approved example. It creates `registry.toml`, `assessment.md`, `pia.toml`, `flows.json` and `change.json`. Existing paths are checked before writing. Replace the example with independently reviewed inputs before adopting it in CI.
+
 ```sh
 ./truesince check examples/support-agent/fixed.json --json
 ./truesince check examples/reviews/fixed.json --review --json
@@ -12,6 +14,7 @@ Run the verifier from a trusted checkout pinned to a reviewed revision. Use prot
 
 | Option | Behavior |
 | --- | --- |
+| `init [DIRECTORY]` | Create a sample project in the specified directory, defaulting to `privacy`. |
 | `draft SOURCE --id ID` | Create `pia.draft.toml` beside a marked Markdown or CSV source. Use `--out FILE` for a new path. Existing files are protected. |
 | `readback CONTRACT` | Display the expanded permissions of a draft or approved TOML contract. |
 | `check FLOWS` | Read a JSON array of observations. |

@@ -22,6 +22,28 @@ def run_cli(*argv, cwd=ROOT):
                           text=True, timeout=180, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
 
 
+class NewProject(unittest.TestCase):
+    def test_scaffold_works_outside_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_cli("init", "--json", cwd=tmp)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(len(json.loads(result.stdout)["files"]), 5)
+            for name, code in (("flows", 0), ("change", 1)):
+                run = run_cli("check", f"privacy/{name}.json", "--source", "privacy/assessment.md", cwd=tmp)
+                self.assertEqual(run.returncode, code, run.stderr + run.stdout)
+
+    def test_init_refuses_collision_before_writing_anything(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "my project"
+            folder.mkdir()
+            existing = folder / "flows.json"
+            existing.write_text("keep me")
+            result = run_cli("init", folder, cwd=tmp)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(existing.read_text(), "keep me")
+            self.assertEqual(list(folder.iterdir()), [existing])
+
+
 class DataBoundary(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

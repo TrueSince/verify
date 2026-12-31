@@ -1,6 +1,7 @@
 """CLI for checking declared flows and reproducing TrueSince evidence."""
 import argparse
 import json
+import shlex
 import sys
 import zipfile
 import zlib
@@ -21,6 +22,9 @@ def load(path):
 def parser():
     ap = argparse.ArgumentParser(prog="truesince", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
+    init = sub.add_parser("init", help="create a working project with fictional returns data")
+    init.add_argument("directory", type=Path, nargs="?", default=Path("privacy"),
+                      help="project directory (default: privacy)")
     draft = sub.add_parser("draft", help="turn a marked PIA table or a decision CSV into draft TOML")
     draft.add_argument("source", type=Path)
     draft.add_argument("--id", required=True, help="PIA identifier")
@@ -40,7 +44,7 @@ def parser():
                        help="require a scope decision or evidence for three additional checks per flow")
     verify = sub.add_parser("verify", help="reproduce all six reports in a TrueSince demo ZIP")
     verify.add_argument("archive", type=Path)
-    for cmd in (draft, readback, check, verify):
+    for cmd in (init, draft, readback, check, verify):
         cmd.add_argument("--json", action="store_true", help="emit JSON for CI")
     return ap
 
@@ -62,10 +66,24 @@ def read_registry(path, explicit):
         return registry(load(path))
 
 
-def save(path, raw):
-    require(len(raw) <= bundle.LIMIT, "expanded contract exceeds 2 MiB")
-    with path.open("xb") as target:
-        target.write(raw)
+def init(args):
+    directory = args.directory
+    sample = engine.ROOT / "examples" / "returns"
+    # Keep one tested example as the template. Copy only these tracked inputs.
+    files = {directory / name: load(sample / name) for name in
+             ("registry.toml", "pia.toml", "assessment.md", "change.json")}
+    files[directory / "flows.json"] = load(sample / "fixed.json")
+    for path in files:
+        require(not (path.exists() or path.is_symlink()), f"refusing to overwrite {path}")
+    directory.mkdir(parents=True, exist_ok=True)
+    for path, raw in files.items():
+        with path.open("xb") as stream:
+            stream.write(raw)
+    if not args.json:
+        print(f"Created a fictional returns project in {directory}. Replace the sample before real use.")
+        print(f"  {shlex.join([sys.argv[0], 'check', str(directory / 'flows.json')])}  # passes")
+        print(f"  {shlex.join([sys.argv[0], 'check', str(directory / 'change.json')])}  # flags email")
+    return {"sample": "returns", "files": [str(path) for path in files]}, 0
 
 
 def draft(args):
@@ -76,7 +94,9 @@ def draft(args):
         contract = authoring.draft(raw, path, args.id, reg)
         result = authoring.readback(contract, reg, raw)
     out = args.out or path.with_name("pia.draft.toml")
-    save(out, contract)
+    require(len(contract) <= bundle.LIMIT, "expanded contract exceeds 2 MiB")
+    with out.open("xb") as stream:
+        stream.write(contract)
     result["output"] = str(out)
     return result, 0
 
@@ -140,7 +160,7 @@ def verify(args):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    commands = {"check": check, "draft": draft, "readback": readback, "verify": verify}
+    commands = {"init": init, "check": check, "draft": draft, "readback": readback, "verify": verify}
     try:
         result, code = commands[args.command](args)
         if args.json:
