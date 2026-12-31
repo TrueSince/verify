@@ -112,6 +112,16 @@ Lean proves a statement about the policy, registry and observations in the gener
 
 The CLI reconstructs Lean code from validated data. It never runs Python, Lean or build instructions from an evidence ZIP. Hashes can reveal inconsistencies within that ZIP. They cannot authenticate whoever supplied it. See [the verification boundary](docs/verification.md).
 
+## Use the docs with an AI assistant
+
+Start with the [guide index](https://truesince.ai/llms.txt) or [all guides in one file](https://truesince.ai/llms-full.txt). Each docs page has **View Markdown** and **Copy for LLM** controls. For a smaller context, use the [quickstart](https://truesince.ai/docs/index.md), [input schema](https://truesince.ai/docs/input-format.md) or [review examples](https://truesince.ai/docs/review.md) directly.
+
+```sh
+curl -fsS https://truesince.ai/llms.txt
+```
+
+These files contain public documentation only. Keep customer data, internal policies and real observation logs out of external prompts. Verify any proposed contract locally and have a reviewer confirm its scope.
+
 ## Explore the Lean library
 
 ```sh
