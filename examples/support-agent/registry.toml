@@ -1,0 +1,126 @@
+# Company-wide data governance registry (fictional).
+# Shared by every PIA: data dictionary, purposes, recipients, and how code reaches them.
+
+[company]
+name = "Acme Support Cloud (fictional)"
+max_retention_days = 365
+
+# ---------- Data dictionary ----------
+# aliases: identifiers that refer to this element in code (field, variable or dict-key names)
+[data.email]
+sensitivity = "standard"
+aliases = ["email", "email_address"]
+description = "Customer email address"
+
+[data.full_name]
+sensitivity = "standard"
+aliases = ["full_name", "name"]
+description = "Customer full name"
+
+[data.ticket_text]
+sensitivity = "standard"
+aliases = ["body", "ticket_text", "message"]
+description = "Free-text content of a support ticket"
+
+[data.account_id]
+sensitivity = "standard"
+aliases = ["account_id", "user_id"]
+description = "Internal pseudonymous account identifier"
+
+[data.ip_address]
+sensitivity = "standard"
+aliases = ["ip", "ip_address", "remote_addr"]
+description = "Request IP address"
+
+[data.card_last4]
+sensitivity = "financial"
+aliases = ["card_last4", "last4"]
+description = "Last four digits of the payment card"
+
+[data.date_of_birth]
+sensitivity = "standard"
+aliases = ["date_of_birth", "dob"]
+description = "Customer date of birth"
+
+[data.password_hash]
+sensitivity = "credential"
+aliases = ["password_hash"]
+description = "Hashed account password"
+
+# ---------- Purposes ----------
+[purposes.support_automation]
+description = "drafting and handling customer support tickets"
+
+[purposes.operations_debugging]
+description = "debugging and incident response"
+
+[purposes.product_analytics]
+description = "measuring product usage"
+
+[purposes.marketing]
+description = "marketing campaigns and lifecycle messaging"
+
+[purposes.model_improvement]
+description = "improving our in-house support model"
+
+# ---------- Recipients ----------
+# kind: internal | processor | ai_provider | third_party
+# region: eea | uk | us | other ; transfer: none | adequacy | dpf | scc | bcr
+# retention_days / ai_use: what the recipient actually does with data (from DPA / config)
+[recipients.anthropic]
+kind = "ai_provider"
+region = "us"
+transfer = "dpf"
+retention_days = 30
+ai_use = "inference"
+description = "Anthropic API (LLM provider)"
+
+[recipients.datadog]
+kind = "processor"
+region = "us"
+transfer = "scc"
+retention_days = 15
+ai_use = "none"
+description = "Datadog logs"
+
+[recipients.segment]
+kind = "processor"
+region = "us"
+transfer = "scc"
+retention_days = 180
+ai_use = "none"
+description = "Segment analytics"
+
+[recipients.postgres]
+kind = "internal"
+region = "eea"
+transfer = "none"
+retention_days = 365
+ai_use = "none"
+description = "Primary database (EU region)"
+
+[recipients.braze]
+kind = "processor"
+region = "us"
+transfer = "scc"
+retention_days = 730
+ai_use = "none"
+description = "Braze lifecycle messaging"
+
+[recipients.training_pipeline]
+kind = "internal"
+region = "eea"
+transfer = "none"
+retention_days = 365
+ai_use = "training"
+description = "In-house model fine-tuning pipeline"
+
+# ---------- Code knowledge: which calls reach which recipient ----------
+# Keys are dotted call names (fnmatch patterns). Optional fixed purpose per sink.
+[sinks]
+"anthropic_client.messages.create" = { recipient = "anthropic" }
+"logger.*" = { recipient = "datadog", purpose = "operations_debugging" }
+"segment.track" = { recipient = "segment", purpose = "product_analytics" }
+"db.insert" = { recipient = "postgres" }
+"braze.*" = { recipient = "braze" }
+"training_store.append" = { recipient = "training_pipeline" }

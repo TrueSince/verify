@@ -1,0 +1,51 @@
+# Formal artifact for PIA-142. Each approval links back to a section of pia.md.
+[pia]
+id = "PIA-142"
+title = "AI support agent"
+prose = "pia.md"
+status = "approved"
+
+[[approvals]]
+id = "A1"
+section = "3.1"
+data = ["ticket_text", "full_name"]
+purposes = ["support_automation"]
+recipients = ["anthropic"]
+legal_basis = "contract"
+max_retention_days = 30
+ai_use = "inference"
+
+[[approvals]]
+id = "A2"
+section = "3.2"
+data = ["account_id", "ip_address"]
+purposes = ["operations_debugging"]
+recipients = ["datadog"]
+legal_basis = "legitimate_interests"
+max_retention_days = 15
+ai_use = "none"
+
+[[approvals]]
+id = "A3"
+section = "3.3"
+data = ["account_id"]
+purposes = ["product_analytics"]
+recipients = ["segment"]
+legal_basis = "legitimate_interests"
+max_retention_days = 180
+ai_use = "none"
+
+[[approvals]]
+id = "A4"
+section = "3.4"
+data = ["ticket_text", "full_name", "email", "account_id"]
+purposes = ["support_automation"]
+recipients = ["postgres"]
+legal_basis = "contract"
+max_retention_days = 365
+ai_use = "none"
+
+# Code-to-purpose attribution for this launch (file globs relative to the code root).
+[code.purposes]
+"support_agent.py" = "support_automation"
+"storage.py" = "support_automation"

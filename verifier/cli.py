@@ -1,0 +1,97 @@
+"""CLI for checking declared flows and reproducing TrueSince evidence."""
+import argparse
+import json
+import sys
+import zipfile
+import zlib
+from pathlib import Path
+
+from . import bundle, engine
+from .model import observations, policy, read_json, registry, require
+
+
+def load(path):
+    with path.open("rb") as stream:
+        raw = stream.read(bundle.LIMIT + 1)
+    require(len(raw) <= bundle.LIMIT, "input exceeds 2 MiB")
+    return raw
+
+
+def explain(finding, pia):
+    """Show the relevant contract rows. Only Lean decides coverage."""
+    candidates = [a for a in pia.approvals
+                  if finding["recipient"] in a.recipients and finding["purpose"] in a.purposes]
+    if not candidates:
+        print("    No approval pairs this recipient with this purpose.")
+    limits = {"none": "no AI use", "inference": "inference only", "training": "training permitted"}
+    for a in candidates:
+        print(f"    {a.id} allows {', '.join(a.data)} · up to {a.max_retention_days} days"
+              f" · {limits[a.ai_use]}")
+
+
+def show(record, name=None, pia=None):
+    status = "PASS" if record["certified"] else "FAIL"
+    heading = name or record["pia"]
+    print(f"{status}  {heading}  ·  {record['flow_count']} flows  ·  "
+          f"{len(record['violations'])} uncovered  ·  {len(record['failed_rules'])} rules failed")
+    for finding in record["violations"]:
+        print(f"  {finding['evidence']}  {finding['data']} → {finding['recipient']}"
+              f" ({finding['purpose']})")
+        if pia:
+            explain(finding, pia)
+    for rule in record["failed_rules"]:
+        print(f"  {rule['approval']}  {rule['rule']}")
+
+
+def parser():
+    ap = argparse.ArgumentParser(prog="truesince", description=__doc__)
+    sub = ap.add_subparsers(dest="command", required=True)
+    check = sub.add_parser("check", help="check observed flows against an approved contract")
+    check.add_argument("flows", type=Path, help="JSON array of observations")
+    check.add_argument("--registry", type=Path, help="default: registry.toml beside the observations")
+    check.add_argument("--policy", type=Path, help="default: pia.toml beside the observations")
+    check.add_argument("--proof", type=Path, help="write a replayable Lean proof to a new file")
+    verify = sub.add_parser("verify", help="reproduce all six reports in a TrueSince demo ZIP")
+    verify.add_argument("archive", type=Path)
+    for cmd in (check, verify):
+        cmd.add_argument("--json", action="store_true", help="emit JSON for CI")
+    return ap
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        if args.command == "check":
+            reg = registry(load(args.registry or args.flows.with_name("registry.toml")))
+            pia = policy(load(args.policy or args.flows.with_name("pia.toml")), reg)
+            flows = observations(read_json(load(args.flows)), reg)
+            engine.build()
+            report, proof = engine.check(reg, pia, flows)
+            result = {**engine.summary(report), "flow_count": len(flows)}
+            if args.proof:
+                with args.proof.open("x", encoding="utf-8") as target:
+                    target.write(proof)
+            if args.json:
+                print(json.dumps(result))
+            else:
+                show(result, pia=pia)
+                print("Lean checked both decisions against the supplied facts.")
+            return 0 if result["certified"] else 1
+
+        engine.build()
+        results = bundle.verify(args.archive)
+        if args.json:
+            print(json.dumps({"reproduced": True, "cases": results}))
+        else:
+            for record in results:
+                show(record, record["case"])
+            print("Reproduced all six reports, including the three expected failures.")
+        return 0
+    except (ValueError, OSError, KeyError, TypeError, OverflowError, RecursionError,
+            zipfile.BadZipFile, zlib.error, EOFError) as exc:
+        reason = str(exc) if not isinstance(exc, KeyError) else f"missing input {exc}"
+        if args.json:
+            print(json.dumps({"error": reason}))
+        else:
+            print(f"ERROR  {reason}", file=sys.stderr)
+        return 2

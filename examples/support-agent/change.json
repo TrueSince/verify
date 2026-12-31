@@ -1,0 +1,92 @@
+[
+  {
+    "data": "full_name",
+    "purpose": "support_automation",
+    "recipient": "anthropic",
+    "retention_days": 30,
+    "ai_use": "inference",
+    "evidence": [
+      "support_agent.py:11"
+    ]
+  },
+  {
+    "data": "ticket_text",
+    "purpose": "support_automation",
+    "recipient": "anthropic",
+    "retention_days": 30,
+    "ai_use": "inference",
+    "evidence": [
+      "support_agent.py:11"
+    ]
+  },
+  {
+    "data": "account_id",
+    "purpose": "operations_debugging",
+    "recipient": "datadog",
+    "retention_days": 15,
+    "ai_use": "none",
+    "evidence": [
+      "support_agent.py:16"
+    ]
+  },
+  {
+    "data": "email",
+    "purpose": "operations_debugging",
+    "recipient": "datadog",
+    "retention_days": 15,
+    "ai_use": "none",
+    "evidence": [
+      "support_agent.py:16"
+    ]
+  },
+  {
+    "data": "account_id",
+    "purpose": "support_automation",
+    "recipient": "postgres",
+    "retention_days": 365,
+    "ai_use": "none",
+    "evidence": [
+      "storage.py:6"
+    ]
+  },
+  {
+    "data": "email",
+    "purpose": "support_automation",
+    "recipient": "postgres",
+    "retention_days": 365,
+    "ai_use": "none",
+    "evidence": [
+      "storage.py:6"
+    ]
+  },
+  {
+    "data": "full_name",
+    "purpose": "support_automation",
+    "recipient": "postgres",
+    "retention_days": 365,
+    "ai_use": "none",
+    "evidence": [
+      "storage.py:6"
+    ]
+  },
+  {
+    "data": "ticket_text",
+    "purpose": "support_automation",
+    "recipient": "postgres",
+    "retention_days": 365,
+    "ai_use": "none",
+    "evidence": [
+      "storage.py:6"
+    ]
+  },
+  {
+    "data": "account_id",
+    "purpose": "product_analytics",
+    "recipient": "segment",
+    "retention_days": 180,
+    "ai_use": "none",
+    "evidence": [
+      "support_agent.py:17"
+    ]
+  }
+]
