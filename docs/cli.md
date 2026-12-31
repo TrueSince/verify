@@ -59,6 +59,12 @@ The [proof](verification.md) concerns the five permission dimensions only. Revie
 
 Successful `draft` and `readback` commands return 0 for successful preparation or inspection only. They return 2 on an input or file error. A successful ZIP replay includes three deliberately failing examples. Use `check` to decide whether your observations pass.
 
+## GitHub Action
+
+The [TrueSince Action](../action.yml) builds the pinned verifier with Docker on a Linux runner. It mounts the workspace read-only and runs the check offline. It reports source annotations through the workflow log. It needs no write token. A violation points to the first evidence path with the relevant approval references.
+
+Supply a workspace-relative `flows` path. The optional `policy`, `registry`, `source` and `review` inputs correspond to the CLI flags. Use `source-root` when the evidence paths are relative to a subdirectory of the checkout. Only `PASS` succeeds. The `status` output also distinguishes `FAIL`, `REVIEW` and `ERROR`.
+
 ## Preserve failures
 
 In a shell step, capture the exit code before displaying or collecting the JSON. Configure the runner to retain artifacts on failure. Limit access to those artifacts because field names and source references may reveal internal design.

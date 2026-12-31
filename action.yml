@@ -1,0 +1,36 @@
+name: TrueSince Verify
+description: Check observed data flows against a privacy contract and annotate source lines.
+inputs:
+  flows:
+    description: Observations JSON path relative to the workspace.
+    required: true
+  policy:
+    description: Approved TOML contract (defaults to pia.toml beside the observations).
+  registry:
+    description: TOML catalog (defaults to registry.toml beside the observations).
+  source:
+    description: Optional marked Markdown or CSV for source matching.
+  review:
+    description: Require the three additional evidence checks.
+    default: 'false'
+  source-root:
+    description: Workspace directory relative to which evidence paths were recorded.
+    default: '.'
+outputs:
+  status:
+    description: PASS, FAIL, REVIEW or ERROR.
+    value: ${{ steps.verify.outputs.status }}
+runs:
+  using: composite
+  steps:
+    - name: Check privacy contract
+      id: verify
+      shell: bash
+      env:
+        TS_FLOWS: ${{ inputs.flows }}
+        TS_POLICY: ${{ inputs.policy }}
+        TS_REGISTRY: ${{ inputs.registry }}
+        TS_SOURCE: ${{ inputs.source }}
+        TS_REVIEW: ${{ inputs.review }}
+        TS_ROOT: ${{ inputs.source-root }}
+      run: python3 -I "$GITHUB_ACTION_PATH/integrations/github.py"
