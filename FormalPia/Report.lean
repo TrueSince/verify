@@ -37,6 +37,20 @@ def flowJson (n : Names D P R) (f : Flow D P R) : String :=
   ", \"ai_use\": " ++ jstr f.aiUse.name ++
   ", \"evidence\": " ++ jstr f.evidence ++ "}"
 
+/-- A null rule verdict means that only coverage was requested. -/
+private def renderReport (n : Names D P R) (pia : Pia D P R) (flows : List (Flow D P R))
+    (wellFormed : Option Bool) (rules : List String) : String :=
+  "PIAC-JSON {\"pia\": " ++ jstr pia.id ++
+  ", \"well_formed\": " ++ ((wellFormed.map jbool).getD "null") ++
+  ", \"compliant\": " ++ jbool (decide (Compliant pia flows)) ++
+  ", \"flow_count\": " ++ toString flows.length ++
+  ", \"rules\": " ++ jarr rules ++
+  ", \"violations\": " ++ jarr ((violations pia flows).map (flowJson n)) ++ "}"
+
+def coverageReport (n : Names D P R) (pia : Pia D P R)
+    (flows : List (Flow D P R)) : String :=
+  renderReport n pia flows none []
+
 /-- One line of JSON, prefixed so the CLI can find it in Lean's output. -/
 def report (n : Names D P R) (ctx : Context D R) (pia : Pia D P R)
     (flows : List (Flow D P R)) : String :=
@@ -44,11 +58,6 @@ def report (n : Names D P R) (ctx : Context D R) (pia : Pia D P R)
     (a.ruleResults ctx).map fun (rule, ok) =>
       "{\"approval\": " ++ jstr a.id ++ ", \"rule\": " ++ jstr rule ++
       ", \"ok\": " ++ jbool ok ++ "}"
-  "PIAC-JSON {\"pia\": " ++ jstr pia.id ++
-  ", \"well_formed\": " ++ jbool (decide (pia.WellFormed ctx)) ++
-  ", \"compliant\": " ++ jbool (decide (Compliant pia flows)) ++
-  ", \"flow_count\": " ++ toString flows.length ++
-  ", \"rules\": " ++ jarr rules ++
-  ", \"violations\": " ++ jarr ((violations pia flows).map (flowJson n)) ++ "}"
+  renderReport n pia flows (some (decide (pia.WellFormed ctx))) rules
 
 end FormalPia

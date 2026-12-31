@@ -53,6 +53,7 @@ def check(reg, pia, flows, *, label="case", expected_source=None, facts=None):
     Label is fixed by this package, never a filename from the archive.
     """
     require(re.fullmatch(r"[a-z][a-z_]{0,60}", label), "invalid case label")
+    require(pia.status == "approved", "the policy must be marked approved")
     ns = module_name(pia, label)
     if expected_source is not None:
         require(website_source(reg, pia, flows, ns) == expected_source,
@@ -64,12 +65,17 @@ def check(reg, pia, flows, *, label="case", expected_source=None, facts=None):
     report = _eval(header + end)
     require(report["flow_count"] == len(flows) and report["pia"] == pia.id, "unexpected Lean report")
     require(report["compliant"] == (not report["violations"]), "inconsistent violation report")
-    require(report["well_formed"] == all(r["ok"] for r in report["rules"]), "inconsistent rule report")
+    if reg.profile == "coverage":
+        require(report["well_formed"] is None and report["rules"] == [], "unexpected policy verdict")
+    else:
+        require(report["well_formed"] == all(r["ok"] for r in report["rules"]), "inconsistent rule report")
     proof = header
     for name, prop, value in (
         ("policy", "pia.WellFormed ctx", report["well_formed"]),
         ("coverage", "Compliant pia flows", report["compliant"]),
     ):
+        if value is None:
+            continue
         proposition = prop if value else f"¬ ({prop})"
         proof += f"theorem {name}_result : {proposition} := by decide +kernel\n"
     # Construct the claimed list strictly from validated observations. The kernel
@@ -95,7 +101,7 @@ def check(reg, pia, flows, *, label="case", expected_source=None, facts=None):
 def summary(report):
     return {
         "pia": report["pia"],
-        "certified": report["well_formed"] and report["compliant"],
+        "certified": report["well_formed"] is not False and report["compliant"],
         "theorems": {"pia_well_formed": report["well_formed"], "system_compliant": report["compliant"]},
         "violations": report["violations"],
         "failed_rules": [r for r in report["rules"] if not r["ok"]],

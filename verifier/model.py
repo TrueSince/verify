@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+import unicodedata
 from dataclasses import dataclass
 
 
@@ -48,6 +49,16 @@ def identifier(value, field, *, label=False):
     return value
 
 
+def term(value, field):
+    """Catalog keys are human-facing names. They never become raw Lean syntax."""
+    require(isinstance(value, str) and 0 < len(value) <= 96 and value == value.strip()
+            and unicodedata.normalize("NFC", value) == value
+            and value[0].isalnum()
+            and all(c.isalnum() or c in " ._:/-()" or unicodedata.category(c) in ("Mn", "Mc")
+                    for c in value), f"invalid catalog term in {field}")
+    return value
+
+
 def days(value, field, minimum=0):
     require(type(value) is int and minimum <= value <= 1_000_000,
             f"{field} must be an integer in {minimum}..1000000")
@@ -76,7 +87,9 @@ class Registry:
     data: dict
     purposes: dict
     recipients: dict
-    max_retention_days: int
+    max_retention_days: int | None
+    profile: str
+    labels: dict
 
 
 @dataclass(frozen=True)
@@ -85,15 +98,17 @@ class Approval:
     data: list[str]
     purposes: list[str]
     recipients: list[str]
-    legal_basis: str
+    legal_basis: str | None
     max_retention_days: int
     ai_use: str
+    section: str | None = None
 
 
 @dataclass(frozen=True)
 class Pia:
     id: str
     approvals: list[Approval]
+    status: str
 
 
 @dataclass(frozen=True)
@@ -106,58 +121,100 @@ class Flow:
     evidence: list[str]
 
 
+DIMENSIONS = {"data": "data_label", "purposes": "purpose_label", "recipients": "recipient_label"}
+PROFILES = ("example", "coverage")
+
+
 def registry(raw: bytes) -> Registry:
     obj = tomllib.loads(raw.decode("utf-8"))
+    company = table(obj.get("company"), "company")
+    profile = choice(company.get("profile", "example"), PROFILES, "company profile")
     fields = {
-        "data": {"aliases", "sensitivity", "description"},
+        "data": {"aliases", "description"},
         "purposes": {"description"},
-        "recipients": {"kind", "region", "transfer", "ai_use", "retention_days", "description"},
+        "recipients": {"ai_use", "retention_days", "description"},
     }
-    require(set(obj) <= {*fields, "company", "sinks"}, "unknown registry section")
+    company_fields = {"name", "profile"}
+    if profile == "example":
+        fields["data"].add("sensitivity")
+        fields["recipients"].update(("kind", "region", "transfer"))
+        company_fields.add("max_retention_days")
+    require(set(company) <= company_fields, f"unknown company field for {profile} profile")
+    require(set(obj) <= {*fields, "company", "sinks", "labels"}, "unknown registry section")
     for name, allowed in fields.items():
         items = table(obj.get(name), name)
         require(0 < len(items) <= 256, f"{name} needs 1–256 entries")
         for key, value in items.items():
-            identifier(key, name)
+            term(key, name)
             require(set(table(value, name)) <= allowed, f"unknown field in {name}.{key}")
     require(UNATTRIBUTED not in obj["purposes"], "unattributed is a reserved purpose")
-    for d in obj["data"].values():
-        choice(d.get("sensitivity"), ("standard", "financial", "special", "credential"), "sensitivity")
+    if profile == "example":
+        for d in obj["data"].values():
+            choice(d.get("sensitivity"), ("standard", "financial", "special", "credential"), "sensitivity")
+        for r in obj["recipients"].values():
+            choice(r.get("kind"), ("internal", "processor", "ai_provider", "third_party"), "recipient kind")
+            choice(r.get("region"), ("eea", "uk", "us", "other"), "region")
+            choice(r.get("transfer"), ("none", "adequacy", "dpf", "scc", "bcr"), "transfer")
     for r in obj["recipients"].values():
-        choice(r.get("kind"), ("internal", "processor", "ai_provider", "third_party"), "recipient kind")
-        choice(r.get("region"), ("eea", "uk", "us", "other"), "region")
-        choice(r.get("transfer"), ("none", "adequacy", "dpf", "scc", "bcr"), "transfer")
         choice(r.get("ai_use"), AI_USE, "recipient AI use")
         days(r.get("retention_days"), "recipient retention")
-    company = table(obj.get("company"), "company")
-    require(set(company) <= {"name", "max_retention_days"}, "unknown company field")
-    return Registry(obj["data"], obj["purposes"], obj["recipients"],
-                    days(company.get("max_retention_days"), "company retention", 1))
+    labels = table(obj.get("labels", {}), "labels")
+    require(labels.keys() <= DIMENSIONS.keys(), "unknown label dimension")
+    for dim, groups in labels.items():
+        require(len(table(groups, dim)) <= 256, "too many labels")
+        for group, members in groups.items():
+            term(group, dim)
+            many(members, obj[dim], f"members of {dim} label {group}")
+    cap = days(company.get("max_retention_days"), "company retention", 1) if profile == "example" else None
+    return Registry(obj["data"], obj["purposes"], obj["recipients"], cap, profile, labels)
 
 
-def policy(raw: bytes, reg: Registry) -> Pia:
+def label_members(reg, dim, name):
+    groups = reg.labels.get(dim, {})
+    return groups[choice(name, groups, f"{dim} label {name!r}")]
+
+
+def _dimension(a, reg, dim):
+    entries = many(a.get(dim), getattr(reg, dim), "approval " + dim)
+    field = DIMENSIONS[dim]
+    if field in a:
+        current = label_members(reg, dim, a[field])
+        require(set(entries) == set(current),
+                f"{a['id']}: {field} {a[field]!r} membership changed. Review the contract again.")
+    return entries
+
+
+def policy(raw: bytes, reg: Registry, *, allow_draft=False) -> Pia:
     obj = tomllib.loads(raw.decode("utf-8"))
     require(set(obj) <= {"pia", "approvals", "code"}, "unknown policy section")
     meta = table(obj.get("pia"), "pia")
-    require(set(meta) <= {"id", "title", "prose", "status"}, "unknown policy field")
+    require(set(meta) <= {"id", "title", "prose", "status", "profile", "source_sha256"}, "unknown policy field")
+    require(meta.get("profile", "example") == reg.profile, "policy and registry profiles must match")
+    if "source_sha256" in meta:
+        require(isinstance(meta["source_sha256"], str) and re.fullmatch("[0-9a-f]{64}", meta["source_sha256"]),
+                "invalid source digest")
     require(set(table(obj.get("code", {}), "code")) <= {"purposes"}, "unknown code field")
-    require(meta.get("status") == "approved", "the policy must be marked approved")
+    status = meta.get("status")
+    require(status == "approved" or (allow_draft and status == "draft"),
+            "the policy must be marked approved")
     approvals = []
     seen = set()
     for row in array(obj.get("approvals"), "approvals"):
         a = table(row, "approval")
-        require(not set(a) - {*Approval.__annotations__, "section"}, "unknown approval field")
+        require(set(a) <= {*Approval.__annotations__, *DIMENSIONS.values()}, "unknown approval field")
+        if "section" in a:
+            term(a["section"], "section")
         name = identifier(a.get("id"), "approval", label=True)
         require(name not in seen, f"duplicate approval ID {name}")
         seen.add(name)
+        basis = a.get("legal_basis")
+        if basis is not None or reg.profile == "example":
+            choice(basis, BASES, "legal basis")
         approvals.append(Approval(
-            name, many(a.get("data"), reg.data, "approval data"),
-            many(a.get("purposes"), reg.purposes, "approval purposes"),
-            many(a.get("recipients"), reg.recipients, "approval recipients"),
-            choice(a.get("legal_basis"), BASES, "legal basis"),
+            name, *(_dimension(a, reg, dim) for dim in DIMENSIONS), basis,
             days(a.get("max_retention_days"), "approval retention"),
-            choice(a.get("ai_use"), AI_USE, "approval AI use")))
-    return Pia(identifier(meta.get("id"), "pia", label=True), approvals)
+            choice(a.get("ai_use"), AI_USE, "approval AI use"), a.get("section")))
+    return Pia(identifier(meta.get("id"), "pia", label=True), approvals, status)
 
 
 def observations(values, reg: Registry) -> list[Flow]:

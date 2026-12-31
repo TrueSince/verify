@@ -103,7 +103,9 @@ variable {D P R : Type} [DecidableEq D] [DecidableEq P] [DecidableEq R]
 the Article 9 condition remain declarations, with a reference to their review. -/
 def specialCheck (pia : Pia D P R) (f : Flow D P R) (s : SpecialData) : Decision :=
   if ∃ a ∈ pia.approvals, a.id = s.approvalId ∧ a.Permits f then
-    match s.condition with
+    if ¬ ∃ a ∈ pia.approvals, a.id = s.approvalId ∧ a.Permits f ∧
+        a.legalBasis ≠ .unassessed then .review
+    else match s.condition with
     | none => .review
     | some _ => evidence s.reviewRef
   else .block

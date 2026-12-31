@@ -65,6 +65,7 @@ def _case(blobs, case, phase):
     require(record.get("source") == blobs[f"{label}/support_agent.py"].decode(),
             f"{label}: displayed source mismatch")
     reg = registry(blobs["registry.toml"])
+    require(reg.profile == "example", "unexpected website profile")
     pia = policy(blobs[f"{case}.toml"], reg)
     require(pia.id == "PIA-142", "not a PIA-142 demo")
     flows = observations(record.get("flows"), reg)

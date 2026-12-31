@@ -48,6 +48,7 @@ inductive TransferMechanism where
 inductive LegalBasis where
   | consent | explicitConsent | contract | legalObligation
   | vitalInterests | publicTask | legitimateInterests
+  | unassessed  -- the coverage profile can omit a basis
   deriving DecidableEq, Repr
 
 /-- How far an AI system may use the data. The order is none < inference < training. -/
