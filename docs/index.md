@@ -2,22 +2,29 @@
 
 A developer adds an email address to a debug log. Storing email in the ticket database was approved. Sending it to the logger was never part of that review. TrueSince Verify shows you the exact flow that crossed the boundary.
 
-## Install the verifier
+## Get the examples
 
-You need Git, Python 3.11 or later and [Elan](https://github.com/leanprover/elan#installation), which provides the Lean toolchain manager and Lake. No Python packages, credentials or TrueSince account are required.
+Clone the repository. Choose the local or Docker setup below. No TrueSince account or API key is required.
 
 ```sh
 git clone https://github.com/TrueSince/verify.git
 cd verify
+```
+
+### Local setup
+
+Use Python 3.11 or later and [Elan](https://github.com/leanprover/elan#installation) with Lake on your PATH. No Python packages are required.
+
+```sh
 python3 --version
 lake build
 ```
 
 The first build can download the Lean version pinned in [lean-toolchain](../lean-toolchain). Subsequent checks run locally. If your shell cannot find Lake, restart it after installing Elan.
 
-## Run with Docker
+### Docker setup
 
-If you have Docker, clone the repository and run these commands from its root. Docker handles both Python and Lean. The image builds on Linux amd64 and arm64. The build downloads the pinned Lean archive and checks its digest. Checks can then run offline.
+Docker handles Python and Lean on Linux amd64 and arm64. The build checks the pinned Lean archive digest. Checks can then run offline.
 
 ```sh
 docker build -t truesince-verify .
@@ -75,5 +82,5 @@ This time the exit code is **0**. Lean verified the claim that the observed flow
 - [Turn a PIA into a contract](workflow.md) with your team's taxonomy and a reviewed decision table.
 - [Supply your own observations](input-format.md) with two TOML files and a JSON array.
 - [Check additional evidence](review.md) for a special-category processing decision, a sale or sharing opt-out, or a required agreement.
-- [Use the CLI in CI](cli.md) and distinguish policy failures from tool errors.
+- [Use the GitHub Action or CLI](cli.md) to annotate pull requests and compare contract revisions.
 - [Inspect the proof boundary](verification.md) and reproduce the [website demo](https://truesince.ai/verification).

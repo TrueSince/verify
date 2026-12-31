@@ -65,6 +65,36 @@ The [TrueSince Action](../action.yml) builds the pinned verifier with Docker on 
 
 Supply a workspace-relative `flows` path. The optional `policy`, `registry`, `source` and `review` inputs correspond to the CLI flags. Use `source-root` when the evidence paths are relative to a subdirectory of the checkout. Only `PASS` succeeds. The `status` output also distinguishes `FAIL`, `REVIEW` and `ERROR`.
 
+For an application with a reviewed `privacy/` directory on the base branch, save this as `.github/workflows/privacy.yml`. It reads observations from the proposed change and the three review files from the base revision. Keep workflow changes under independent review.
+
+```yaml
+name: Check privacy contract
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: TrueSince/verify@d4c88a5e1dfe409c0379322d92616698459543c3
+        with:
+          flows: candidate/privacy/flows.json
+          policy: baseline/privacy/pia.toml
+          registry: baseline/privacy/registry.toml
+          source: baseline/privacy/assessment.md
+```
+
+Use a reviewed scanner or export step to supply fresh observations. A contributor who can omit a flow from the export can hide a violation. The action consumes the file it receives. Remove the `source` input for manually authored contracts without a structured source. Update the pinned Action revision deliberately when upgrading.
+
 ## Preserve failures
 
 In a shell step, capture the exit code before displaying or collecting the JSON. Configure the runner to retain artifacts on failure. Limit access to those artifacts because field names and source references may reveal internal design.

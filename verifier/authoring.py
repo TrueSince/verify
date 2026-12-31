@@ -111,6 +111,8 @@ def readback(raw, reg, source=None):
 
 
 def describe(result):
+    if "output" in result:
+        print(f"Wrote {result['output']}")
     print(f"{result['pia']}  ·  {result['status'].upper()}  ·  {result['profile']} profile")
     if result["source_matches"]:
         print("Source digest and decision table match the contract.")

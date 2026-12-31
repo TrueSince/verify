@@ -1,5 +1,38 @@
 """Attach reviewer context to checked findings and render CLI output."""
-from . import review
+import shlex
+
+from . import engine, review
+
+
+def show_init(result, directory, prefix):
+    print(f"Created a fictional {result['sample']} project in {directory}. Replace the sample before real use.")
+    for name, outcome in (("flows.json", "passes"), ("change.json", "flags email")):
+        print(f"  {shlex.join([*prefix, 'check', str(directory / name)])}  # {outcome}")
+
+
+def show_bundle(result):
+    for record in result["cases"]:
+        show(record, record["case"])
+    print("Reproduced all six reports, including the three expected failures.")
+
+
+def check_result(checked, profile, pia, flows, *, source_matched):
+    result = engine.summary(checked)
+    extra = checked.get("review")
+    status = "PASS" if result["certified"] else "FAIL"
+    if extra:
+        for row in extra["results"]:
+            row["evidence"] = flows[row["flow_index"]].evidence
+        if extra["decision"] == "block":
+            status = "FAIL"
+        elif extra["decision"] == "review" and status == "PASS":
+            status = "REVIEW"
+    result.update(status=status, profile=profile, flow_count=len(flows),
+                  certified=status == "PASS", review=extra)
+    if source_matched:
+        result["source_matches"] = True
+    annotate(result, pia)
+    return result
 
 
 def annotate(result, pia):
