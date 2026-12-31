@@ -2,6 +2,14 @@
 
 Three UTF-8 files are enough. This example permits a 14-day event log containing an account ID. The registry also knows about email addresses. Adding an address to the event would require a separate review.
 
+## Choose a profile
+
+The **example** profile is the default for existing files. It checks coverage and the [six example rules](verification.md). The complete three-file example below uses this profile.
+
+For **coverage** alone, set `profile = "coverage"` in both `[company]` in the registry and `[pia]` in the contract. Declare data and purposes as named tables. Each recipient still needs `retention_days` and `ai_use`. Omit company retention, sensitivity, kind, region and transfer. The parser rejects these fields in this profile. Approval-level `legal_basis` is optional. See the [minimal registry](../examples/returns/registry.toml) and [contract](../examples/returns/pia.toml).
+
+Both profiles require a single approval to cover data, purpose, recipient, retention and AI use. You can change catalog names and groupings. Additional conditions need a separate check. The CLI rejects unrecognized constraints.
+
 ## registry.toml
 
 ```toml
@@ -58,6 +66,31 @@ ai_use = "none"
 
 Run `./truesince check flows.json` with the three files together. This example passes. Replace only `"account_id"` in the observation with `"email"` to get a coverage failure. Changing just the observed retention to 30 produces an input error because the registry still says 14. To model a configuration change, update the registry and observation together while keeping the approval fixed.
 
+## Named labels
+
+Both profiles support groups of catalog entries. Add this table to the registry above.
+
+```toml
+[labels.data]
+"Operational IDs" = ["account_id"]
+```
+
+To reference the group in the example approval, add `data_label = "Operational IDs"` and keep `data = ["account_id"]`. The list records the exact set that was reviewed. If the group later gains or loses a member, verification returns an input error. Regenerate and review the proposed change. Unreferenced groups have no effect on existing approvals.
+
+| Registry table | Contract reference | Explicit members |
+| --- | --- | --- |
+| `[labels.data]` | `data_label` | `data` |
+| `[labels.purposes]` | `purpose_label` | `purposes` |
+| `[labels.recipients]` | `recipient_label` | `recipients` |
+
+Group members must be unique, concrete catalog entries in the same dimension. There are no nested groups or wildcards. Observations always use the individual catalog names.
+
+## Decision table
+
+To generate a draft, use the [CSV template](../examples/returns/decisions.csv) or [marked Markdown table](../examples/returns/assessment.md). The column order is `approval`, `section`, `data`, `purpose`, `recipient`, `max_retention_days`, `ai_use`. Append `legal_basis` for the default example profile. When included, supply a value in every row.
+
+Use one catalog name or one `@Label` per data, purpose and recipient cell. Each row needs a unique approval ID and a source section. The [PIA workflow](workflow.md) explains review, approval and source matching. Hand-authored TOML can list multiple explicit members without labels.
+
 ## Field reference
 
 | Field | Accepted values |
@@ -70,8 +103,9 @@ Run `./truesince check flows.json` with the three files together. This example p
 | Legal basis label | `consent`, `explicit_consent`, `contract`, `legal_obligation`, `vital_interests`, `public_task`, `legitimate_interests` |
 | Retention | Integer days from 0 to 1,000,000. Company ceiling must be positive. A zero approval ceiling fails the policy rule. |
 
-* Data, purpose and recipient names start with an ASCII letter and contain at most 64 ASCII letters, digits or underscores. PIA and approval IDs may also contain dots or hyphens and may be up to 96 characters. Approval IDs must be unique.
-* The CLI requires `status = "approved"`. This is a declaration. The tool does not authenticate the reviewer. Pin approved files separately in CI so a change cannot silently relax its own policy.
+* Catalog names, group names and section references are case-sensitive, up to 96 characters in Unicode NFC. Start with a letter or number. Letters, numbers, combining marks, internal spaces and `._:/-()` are allowed. Quote TOML keys such as `[data."Orders.ID"]` to preserve punctuation.
+* PIA and approval IDs start with an ASCII letter and contain up to 96 ASCII letters, digits, underscores, dots or hyphens. Approval IDs must be unique.
+* The `check` command requires `status = "approved"`. This is a declaration. The tool does not authenticate the reviewer. Pin approved files separately in CI so a change cannot silently relax its own policy.
 * Each row permits every combination of its data, purposes and recipients within its two ceilings. Split rows to express different permissions for different pairs.
 * Use the reserved purpose `unattributed` when purpose is unknown. An approval cannot grant it. Unknown registry references are errors.
 * Each observation supplies all six fields. The declared AI use and retention must match its registry entry. For two distinct recipient configurations, use two recipient IDs.

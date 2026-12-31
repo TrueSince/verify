@@ -9,9 +9,15 @@
 
 The checker trusts the local source tree, Python, Elan, Lake, Lean and the execution environment. The generated file is a readable way to inspect the translation. A proof of the translated statement cannot rule out mistakes in an input adapter.
 
+## From review to proof
+
+The [authoring commands](workflow.md) translate an explicit decision table and expand catalog labels in Python. The optional `--source` check compares the exact source bytes to the recorded digest and compares the reconstructed permissions, including sections and label references, to the TOML. Reordering the TOML rows or their members does not affect that comparison. These checks do not authenticate the source or its approver.
+
+Lean receives the expanded permissions and observations. It does not interpret PIA prose, assess the completeness of the decision table or confirm that a catalog label has the intended meaning. Protect the reviewed inputs independently of the change under test.
+
 ## Policy checks
 
-[Rules.lean](../FormalPia/Rules.lean) defines six example constraints. They are deliberately small enough to review.
+[Rules.lean](../FormalPia/Rules.lean) defines six example constraints. The default `example` profile checks all six. When both TOML files select `coverage`, the CLI skips these rules and produces no policy validity theorem. Flow coverage and the exact list of violations are checked in either profile.
 
 | Report name | Condition for a passing approval |
 | --- | --- |

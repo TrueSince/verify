@@ -24,7 +24,7 @@ The first build can download the Lean version pinned in [lean-toolchain](../lean
 ```text
 FAIL  PIA-142  ·  9 flows  ·  1 uncovered  ·  0 rules failed
   support_agent.py:16  email → datadog (operations_debugging)
-    A2 allows account_id, ip_address · up to 15 days · no AI use
+    A2 allows account_id, ip_address · up to 15 days · no AI use · §3.2
 Contract only. Use --review for additional evidence checks.
 ```
 
@@ -56,6 +56,7 @@ This time the exit code is **0**. Lean verified the claim that the observed flow
 
 ## Where to go next
 
+- [Turn a PIA into a contract](workflow.md) with your team's taxonomy and a reviewed decision table.
 - [Supply your own observations](input-format.md) with two TOML files and a JSON array.
 - [Check additional evidence](review.md) for a special-category processing decision, a sale or sharing opt-out, or a required agreement.
 - [Use the CLI in CI](cli.md) and distinguish policy failures from tool errors.

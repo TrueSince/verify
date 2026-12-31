@@ -48,7 +48,7 @@ A block takes precedence over pending evidence. A failed base contract remains a
 
 ## What the laws still require teams to evaluate
 
-These examples check declarations. They cannot establish regulatory compliance. The six [base policy rules](verification.md) still apply, including a simplified special-data allowlist which may reject legitimate processing. Teams should review those rules before adoption.
+These examples check declarations. They cannot establish regulatory compliance. The default `example` profile also applies six [base policy rules](verification.md), including a simplified special-data allowlist which may reject legitimate processing. Teams should review those rules before adoption. With the `coverage` profile, `--review` still checks the three evidence decisions. An applicable special-data review stays pending if the matching approval omits its legal basis.
 
 ### GDPR
 

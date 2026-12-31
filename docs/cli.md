@@ -12,13 +12,16 @@ Run the verifier from a trusted checkout pinned to a reviewed revision. Use prot
 
 | Option | Behavior |
 | --- | --- |
+| `draft SOURCE --id ID` | Create `pia.draft.toml` beside a marked Markdown or CSV source. Use `--out FILE` for a new path. Existing files are protected. |
+| `readback CONTRACT` | Display the expanded permissions of a draft or approved TOML contract. |
 | `check FLOWS` | Read a JSON array of observations. |
+| `--source FILE` | With `readback` or `check`, require the source digest and all decision rows to match. Supply the marked Markdown or CSV explicitly. |
 | `--policy FILE` | Use the specified TOML policy. Defaults to `pia.toml` beside the observations. |
-| `--registry FILE` | Use the specified TOML vocabulary. Defaults to `registry.toml` beside the observations. |
+| `--registry FILE` | Use the specified TOML vocabulary. Defaults to `registry.toml` beside the positional input for `draft`, `readback` or `check`. |
 | `--review` | Require an evidence or scope decision for each of three extra checks on every flow. |
 | `--proof FILE` | Save the checked Lean module. Existing files are protected. |
 | `verify ZIP` | Reproduce the six reports in the PIA-142 website archive. |
-| `--json` | Emit one JSON object for either command. |
+| `--json` | Emit one JSON object for the selected command. |
 
 ## Exit codes
 
@@ -29,7 +32,7 @@ Run the verifier from a trusted checkout pinned to a reviewed revision. Use prot
 | 2 | Input, toolchain, proof or replay error | Correct the problem and rerun. |
 | 3 | Additional evidence is pending | Request review and keep the change on hold. |
 
-A successful ZIP replay includes three deliberately failing examples. Use `check` to decide whether your observations pass.
+Successful `draft` and `readback` commands return 0 for successful preparation or inspection only. They return 2 on an input or file error. A successful ZIP replay includes three deliberately failing examples. Use `check` to decide whether your observations pass.
 
 ## Preserve failures
 
@@ -49,6 +52,8 @@ The example exits with 1. Run in a fresh workspace so the proof path is unused. 
 ## Read the report
 
 `status` is the overall check result. The historical field `certified` is true only for a pass within the selected scope. `theorems` separates policy validity from flow coverage. `violations` contains uncovered observations and `failed_rules` lists policy failures.
+
+Check the expected `profile` in CI. In `coverage`, `theorems.pia_well_formed` is null because no example rules ran. With `--source`, a completed check includes `source_matches: true`. Without that option the CLI never opens a document named in the contract. See [the authoring workflow](workflow.md).
 
 When evidence checks run, `review.results` uses zero-based `flow_index` values and `review.decision` summarizes only the additional checks. A null `review` means the command checked the base contract alone. Treat malformed output or a nonzero exit as a stopped check.
 

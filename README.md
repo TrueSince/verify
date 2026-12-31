@@ -2,7 +2,7 @@
 
 # TrueSince Verify
 
-[Documentation](https://truesince.ai/docs/) · [Input format](https://truesince.ai/docs/input-format) · [Evidence checks](https://truesince.ai/docs/review) · [CI guide](https://truesince.ai/docs/cli) · [Proof boundary](https://truesince.ai/docs/verification) · [Live demo](https://truesince.ai/#demo)
+[Quickstart](https://truesince.ai/docs/) · [From PIA to contract](https://truesince.ai/docs/workflow) · [Input format](https://truesince.ai/docs/input-format) · [Evidence checks](https://truesince.ai/docs/review) · [CI guide](https://truesince.ai/docs/cli) · [Proof boundary](https://truesince.ai/docs/verification) · [Live demo](https://truesince.ai/#demo)
 
 **Does a new log line still fit the privacy review?**
 
@@ -33,7 +33,7 @@ From the repository root, try the unapproved change.
 ```text
 FAIL  PIA-142  ·  9 flows  ·  1 uncovered  ·  0 rules failed
   support_agent.py:16  email → datadog (operations_debugging)
-    A2 allows account_id, ip_address · up to 15 days · no AI use
+    A2 allows account_id, ip_address · up to 15 days · no AI use · §3.2
 Contract only. Use --review for additional evidence checks.
 ```
 
@@ -44,6 +44,18 @@ Compare the [log line](examples/support-agent/change/support_agent.py#L16) with 
 ```
 
 All nine observations pass. Both snapshots use the same policy and registry. Their Python files are included for inspection. The verifier reads the JSON observations, so editing Python alone will leave the result unchanged.
+
+## Start with your own PIA
+
+A privacy engineer records the approved uses in a [marked Markdown table](examples/returns/assessment.md) or [CSV](examples/returns/decisions.csv). Use the team's existing data, purpose and recipient names in [the registry](examples/returns/registry.toml). The CLI expands named labels into specific permissions for review.
+
+```sh
+./truesince draft examples/returns/assessment.md --id RET-42
+./truesince readback examples/returns/pia.draft.toml --source examples/returns/assessment.md
+./truesince check examples/returns/change.json --source examples/returns/assessment.md
+```
+
+The last command checks the [approved example](examples/returns/pia.toml) and flags email in a debug log at `returns.ts:42`. Drafts cannot pass verification. If membership of a referenced label changes, verification stops for another review. Follow the [privacy engineer walkthrough](docs/workflow.md) for the full process and its limits.
 
 ## Check evidence alongside the policy
 
@@ -72,7 +84,7 @@ The two decisions are independent.
 | `pia.WellFormed ctx` | Does each approval satisfy all six illustrative policy rules? |
 | `Compliant pia flows` | Does each supplied observation fit at least one approval? |
 
-A pass requires both. If a proposition is false, the verifier proves its negation. A compiler error has a separate exit code.
+The default `example` profile requires both. The opt-in `coverage` profile checks only the second proposition and the exact list of findings. If a checked proposition is false, the verifier proves its negation. A compiler error has a separate exit code.
 
 ## Use your own inputs
 
