@@ -30,7 +30,7 @@ def _enum(tname, names, ctor):
             f"def {tname}.name : {tname} → String\n{name_fn}\n")
 
 
-def _pia_def(pia: Pia, ctor) -> str:
+def _pia_def(pia: Pia, ctor, name="pia") -> str:
     def items(xs):
         return "[" + ", ".join(f".{ctor(x)}" for x in xs) + "]"
 
@@ -39,7 +39,7 @@ def _pia_def(pia: Pia, ctor) -> str:
         f"      recipients := {items(a.recipients)}, legalBasis := .{BASIS[a.legal_basis]},\n"
         f"      maxRetentionDays := {a.max_retention_days}, aiUse := .{a.ai_use} }}"
         for a in pia.approvals)
-    return (f"def pia : Pia D P R where\n  id := {lstr(pia.id)}\n"
+    return (f"def {name} : Pia D P R where\n  id := {lstr(pia.id)}\n"
             f"  approvals := [\n{apps}\n  ]\n")
 
 
@@ -47,6 +47,16 @@ def flow_literal(f: Flow, ctor=ident) -> str:
     return (f"  {{ data := .{ctor(f.data)}, purpose := .{ctor(f.purpose)}, "
             f"recipient := .{ctor(f.recipient)},\n    retentionDays := {f.retention_days}, "
             f"aiUse := .{f.ai_use}, evidence := {lstr(', '.join(f.evidence))} }}")
+
+
+def comparison(old: Pia, new: Pia) -> str:
+    """Use one vocabulary for both versions, even when registry keys changed."""
+    parts = ["import FormalPia\nopen FormalPia\nnamespace TrueSinceDiff\n"]
+    for typename, field in (("D", "data"), ("P", "purposes"), ("R", "recipients")):
+        terms = {v for pia in (old, new) for a in pia.approvals for v in getattr(a, field)}
+        parts.append(_enum(typename, sorted(terms), ident))
+    parts.extend((_pia_def(old, ident, "baseline"), _pia_def(new, ident, "proposed")))
+    return "\n".join(parts)
 
 
 def emit_inputs(reg: Registry, pia: Pia, flows: list[Flow], namespace: str, *, website=False) -> str:

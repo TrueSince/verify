@@ -36,12 +36,16 @@ def module_name(pia, label):
     return "PIAC." + re.sub("[^A-Za-z0-9]", "_", pia.id) + "_" + label
 
 
-def _eval(source):
+def compile_module(source):
     with tempfile.TemporaryDirectory(prefix="truesince-") as folder:
         filename = Path(folder) / "Replay.lean"
         filename.write_text(source, encoding="utf-8")
         command = ["lean"] if PREBUILT else ["lake", "env", "lean"]
-        out = run(*command, "-DwarningAsError=true", str(filename))
+        return run(*command, "-DwarningAsError=true", str(filename))
+
+
+def _eval(source):
+    out = compile_module(source)
     reports = [json.loads(line[len(PREFIX):]) for line in out.splitlines() if line.startswith(PREFIX)]
     require(len(reports) == 1, "expected exactly one Lean report")
     report = reports[0]

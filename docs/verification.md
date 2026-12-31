@@ -40,6 +40,12 @@ For every observed flow, the verifier searches for one approval containing that 
 
 `new.NarrowerThan old` requires each new approval to fit a single old approval on all five coverage dimensions. When it holds, an uncovered observation stays uncovered under the new policy. When it fails, the test alone cannot establish scope expansion. For instance, two separate rows can sometimes be merged without changing the permitted flows. The relation ignores legal basis, policy validity and reviewer intent.
 
+## How contract diff works
+
+The [scope theorem](../FormalPia/Scope.lean) handles the remaining cases. For each approved data, purpose and recipient combination, test a hypothetical flow at **both** ceilings simultaneously. Any row covering that flow covers all shorter retention periods and lower AI uses for that combination. Combining ceilings from two different rows would be unsound.
+
+The CLI checks inclusion in both directions. Python proposes either a row subsumption proof, a proof using every combination at its limits, or an example flow permitted only on one side. Lean checks the claim in each direction. A split or merge that preserves permissions is `UNCHANGED`. The search stops with an error after 20,000 combinations in unmatched rows per direction. Lean can reach its own resource limits sooner.
+
 ## Replaying a website ZIP
 
 Run `verify` from a trusted copy of this repository. The verifier reads the expected files in memory, checks the manifest hashes, compares the displayed source and line references, and reconstructs the generated challenge bytes. It then builds fresh proofs locally and compares the decisions, rule failures and uncovered flows to the six reports.

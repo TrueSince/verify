@@ -1,25 +1,17 @@
 import json
-import os
 import re
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from tests.support import ROOT, run_cli
 from verifier import bundle, engine
 from verifier.model import Invalid, observations, policy, read_json, registry
 
-ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "support-agent"
 ZIP = ROOT / "tests" / "fixtures" / "website-evidence.zip"
-
-
-def run_cli(*argv, cwd=ROOT):
-    return subprocess.run([sys.executable, str(ROOT / "truesince"), *argv], cwd=cwd, capture_output=True,
-                          text=True, timeout=180, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
 
 
 class NewProject(unittest.TestCase):

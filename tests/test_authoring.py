@@ -2,26 +2,19 @@
 
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import tomllib
 import unittest
 
+from tests.support import ROOT, run_cli as cli
 from verifier import authoring, engine, review
 from verifier.model import Invalid, observations, policy, read_json, registry
 
-ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "returns"
 PIA = EX / "assessment.md"
 CSV = EX / "decisions.csv"
 CATALOG = (EX / "registry.toml").read_bytes()
 CONTRACT = (EX / "pia.toml").read_bytes()
-
-
-def cli(*args):
-    return subprocess.run([sys.executable, str(ROOT / "truesince"), *args], capture_output=True,
-                          text=True, cwd=ROOT, timeout=180)
 
 
 class Authoring(unittest.TestCase):

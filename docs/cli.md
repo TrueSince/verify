@@ -18,20 +18,42 @@ Run `./truesince init privacy` to create a project with a fictional, approved ex
 | `draft SOURCE --id ID` | Create `pia.draft.toml` beside a marked Markdown or CSV source. Use `--out FILE` for a new path. Existing files are protected. |
 | `readback CONTRACT` | Display the expanded permissions of a draft or approved TOML contract. |
 | `check FLOWS` | Read a JSON array of observations. |
+| `diff OLD NEW` | Compare approved baseline and proposed TOML permissions. Optionally save a proof with `--proof`. |
 | `--source FILE` | With `readback` or `check`, require the source digest and all decision rows to match. Supply the marked Markdown or CSV explicitly. |
 | `--policy FILE` | Use the specified TOML policy. Defaults to `pia.toml` beside the observations. |
-| `--registry FILE` | Use the specified TOML vocabulary. Defaults to `registry.toml` beside the positional input for `draft`, `readback` or `check`. |
+| `--registry FILE` | Use the specified TOML vocabulary. Defaults to `registry.toml` beside each positional input for `draft`, `readback`, `diff` or `check`. |
 | `--review` | Require an evidence or scope decision for each of three extra checks on every flow. |
 | `--proof FILE` | Save the checked Lean module. Existing files are protected. |
 | `verify ZIP` | Reproduce the six reports in the PIA-142 website archive. |
 | `--json` | Emit one JSON object for the selected command. |
 
+## Compare a proposal
+
+```sh
+./truesince diff examples/returns/pia.toml examples/returns/proposed.toml
+```
+
+The [draft](../examples/returns/proposed.toml) permits email in logs and shortens CRM retention from 60 to 30 days. The command prints `MIXED` and exits with 1. Both changes matter. A shorter retention limit elsewhere cannot cancel a new permission.
+
+The baseline must be approved. The second file may be a draft. For two registry versions, put a `registry.toml` beside each contract. Pass `--registry` to use one file for both. Both profiles must agree. A catalog key must keep its meaning across versions.
+
+| Scope | Meaning | Exit |
+| --- | --- | --- |
+| `UNCHANGED` | Both versions allow exactly the same flows | 0 |
+| `NARROWED` | Some flows lose permission and none gain it | 0 |
+| `EXPANDED` | Some flows gain permission and none lose it | 1 |
+| `MIXED` | Both gains and losses | 1 |
+
+In JSON, `changes` pairs rows by ID for display. `expansion` and `restriction` each contain one hypothetical flow when applicable. These examples illustrate permission boundaries. They are independent of current recipient settings and observed traffic. Rerun `check` on fresh observations even after a narrowing.
+
+The [proof](verification.md) concerns the five permission dimensions only. Review changes to legal basis, organizational rules, registry facts and approval status separately. Invalid inputs, exhausted resources and proof errors return 2.
+
 ## Exit codes
 
 | Code | Meaning | Suggested CI action |
 | --- | --- | --- |
-| 0 | Contract passes, or the ZIP reproduces | Continue after checking the intended command ran. |
-| 1 | A policy rule, coverage check or evidence requirement failed | Fix the flow or seek a new approval. |
+| 0 | Selected checks pass, scope does not expand or the ZIP reproduces | Continue after checking the intended command ran. |
+| 1 | Scope expanded or a policy, coverage or evidence check failed | Fix the flow or seek a new approval. |
 | 2 | Input, toolchain, proof or replay error | Correct the problem and rerun. |
 | 3 | Additional evidence is pending | Request review and keep the change on hold. |
 

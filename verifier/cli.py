@@ -8,7 +8,7 @@ import zlib
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import authoring, bundle, engine, report, review
+from . import authoring, bundle, diff, engine, report, review
 from .model import observations, policy, read_json, registry, require
 
 
@@ -39,12 +39,17 @@ def parser():
     check.add_argument("flows", type=Path, help="JSON array of observations")
     check.add_argument("--registry", type=Path, help="default: registry.toml beside the observations")
     check.add_argument("--policy", type=Path, help="default: pia.toml beside the observations")
-    check.add_argument("--proof", type=Path, help="write a replayable Lean proof to a new file")
+    compare = sub.add_parser("diff", help="compare an approved baseline with a proposed policy")
+    compare.add_argument("baseline", type=Path)
+    compare.add_argument("proposed", type=Path)
+    compare.add_argument("--registry", type=Path, help="shared registry (default: beside each contract)")
+    for cmd in (check, compare):
+        cmd.add_argument("--proof", type=Path, help="write a replayable Lean proof to a new file")
     check.add_argument("--review", action="store_true",
                        help="require a scope decision or evidence for three additional checks per flow")
     verify = sub.add_parser("verify", help="reproduce all six reports in a TrueSince demo ZIP")
     verify.add_argument("archive", type=Path)
-    for cmd in (init, draft, readback, check, verify):
+    for cmd in (init, draft, readback, check, compare, verify):
         cmd.add_argument("--json", action="store_true", help="emit JSON for CI")
     return ap
 
@@ -114,6 +119,22 @@ def write_proof(path, proof):
             target.write(proof)
 
 
+def compare(args):
+    baseline = read_registry(args.baseline, args.registry)
+    proposed = read_registry(args.proposed, args.registry)
+    require(baseline.profile == proposed.profile, "compare contracts with the same profile")
+    with input_file(args.baseline):
+        old = policy(load(args.baseline), baseline)
+    with input_file(args.proposed):
+        new = policy(load(args.proposed), proposed, allow_draft=True)
+    engine.build()
+    result, proof = diff.compare(old, new)
+    write_proof(args.proof, proof)
+    if not args.json:
+        diff.describe(result)
+    return result, int(result["expansion"] is not None)
+
+
 def check(args):
     reg = read_registry(args.flows, args.registry)
     path = args.policy or args.flows.with_name("pia.toml")
@@ -161,7 +182,8 @@ def verify(args):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    commands = {"init": init, "check": check, "draft": draft, "readback": readback, "verify": verify}
+    commands = {"init": init, "check": check, "diff": compare, "draft": draft,
+                "readback": readback, "verify": verify}
     try:
         result, code = commands[args.command](args)
         if args.json:

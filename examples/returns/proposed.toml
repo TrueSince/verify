@@ -1,0 +1,22 @@
+[pia]
+id = "RET-42"
+profile = "coverage"
+status = "draft"
+
+[[approvals]]
+id = "LOG"
+section = "3.1"
+data = ["Orders.ID", "Returns.CaseID", "Customer.Email"]
+purposes = ["Troubleshoot returns"]
+recipients = ["Support logs / EU"]
+max_retention_days = 14
+ai_use = "none"
+
+[[approvals]]
+id = "CRM"
+section = "3.2"
+data = ["Customer.Email"]
+purposes = ["Contact customer"]
+recipients = ["Returns CRM"]
+max_retention_days = 30
+ai_use = "none"

@@ -71,6 +71,14 @@ Keep the contract and registry in a protected, versioned location, such as a pri
 
 With `--source`, the CLI compares the source bytes against the saved digest and rebuilds the decision rows to catch edits to the TOML. For a CSV export, that check covers the CSV only. Keep a reference to the original PIA revision in the review record.
 
+## Review a proposed change
+
+```sh
+./truesince diff examples/returns/pia.toml examples/returns/proposed.toml
+```
+
+The draft would allow email in the log and shorten retention in the CRM. The result is `MIXED` and exits with 1. A reviewer can see the newly permitted flow before deployment. The [CLI guide](cli.md) explains how to compare revisions and interpret the result.
+
 ## Check a pull request
 
 Engineering supplies [observations](../examples/returns/change.json) from instrumentation, a scanner or a manual review. Each JSON object describes a field, purpose, recipient, retention, AI use and a source location. Supply labels only. Never include raw customer values. The public verifier consumes this export and does not discover flows in application code.
