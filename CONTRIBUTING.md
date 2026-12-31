@@ -5,6 +5,7 @@ Start with the [logging example](examples/Logging.lean) and the [verification bo
 ```sh
 lake build
 lake env lean -DwarningAsError=true examples/Logging.lean
+lake env lean -DwarningAsError=true examples/Review.lean
 python3 -m unittest discover -s tests -v
 ```
 

@@ -5,6 +5,7 @@ Test from a clean copy of the intended revision. Use the pinned Lean version and
 ```sh
 lake build
 lake env lean -DwarningAsError=true examples/Logging.lean
+lake env lean -DwarningAsError=true examples/Review.lean
 python3 -m unittest discover -s tests -v
 ./truesince verify tests/fixtures/website-evidence.zip
 ```

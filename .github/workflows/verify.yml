@@ -29,4 +29,5 @@ jobs:
       - name: Check library example and CLI
         run: |
           lake env lean -DwarningAsError=true examples/Logging.lean
+          lake env lean -DwarningAsError=true examples/Review.lean
           python3 -m unittest discover -s tests -v
