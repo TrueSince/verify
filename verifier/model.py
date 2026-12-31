@@ -1,6 +1,7 @@
 """Data-only input boundary. Unknown references and ambiguous values are errors."""
 from __future__ import annotations
 
+import difflib
 import json
 import re
 import tomllib
@@ -66,8 +67,13 @@ def days(value, field, minimum=0):
 
 
 def choice(value, options, field):
-    require(isinstance(value, str) and value in options, f"unknown {field}")
-    return value
+    if isinstance(value, str) and value in options:
+        return value
+    if not isinstance(value, str) or len(value) > 96:
+        raise Invalid(f"expected a known {field} name of up to 96 characters")
+    nearby = difflib.get_close_matches(value, options, n=1, cutoff=0.72)
+    hint = f" Did you mean {nearby[0]!r}?" if nearby else ""
+    raise Invalid(f"unknown {field} {value!r}.{hint}")
 
 
 def many(values, options, field):
@@ -171,13 +177,13 @@ def registry(raw: bytes) -> Registry:
 
 def label_members(reg, dim, name):
     groups = reg.labels.get(dim, {})
-    return groups[choice(name, groups, f"{dim} label {name!r}")]
+    return groups[choice(name, groups, f"{dim} label")]
 
 
 def _dimension(a, reg, dim):
     field = DIMENSIONS[dim]
     if field not in a:
-        return many(a.get(dim), getattr(reg, dim), "approval " + dim)
+        return many(a.get(dim), getattr(reg, dim), f"approval {a['id']} {dim}")
     # A retired key may be absent from the new catalog. Compare the snapshot
     # to the validated label before attempting a lookup of individual members.
     entries = [term(v, dim) for v in array(a.get(dim), "approval " + dim)]
@@ -230,20 +236,30 @@ def policy(raw: bytes, reg: Registry, *, allow_draft=False) -> Pia:
 def observations(values, reg: Registry) -> list[Flow]:
     flows = []
     for idx, row in enumerate(array(values, "flows", 1000)):
-        f = table(row, "flow")
-        require(set(f) == set(Flow.__annotations__), f"unexpected or missing fields in flow {idx}")
-        recipient = choice(f["recipient"], reg.recipients, "flow recipient")
+        where = f"flows[{idx}]"
+        f = table(row, where)
+        missing = Flow.__annotations__.keys() - f.keys()
+        extra = f.keys() - Flow.__annotations__.keys()
+        if missing or extra:
+            details = []
+            if missing:
+                details.append("missing " + ", ".join(sorted(missing)))
+            if extra:
+                details.append("unexpected " + ", ".join(repr(k[:96]) for k in sorted(extra)[:5]))
+            raise Invalid(f"{where} · " + " · ".join(details))
+        recipient = choice(f["recipient"], reg.recipients, where + ".recipient")
         facts = reg.recipients[recipient]
-        retention = days(f["retention_days"], "flow retention")
-        ai_use = choice(f["ai_use"], AI_USE, "flow AI use")
-        require((retention, ai_use) == (facts["retention_days"], facts["ai_use"]),
-                f"flow {idx} contradicts declared recipient settings")
-        evidence = array(f["evidence"], "evidence", 64)
-        for loc in evidence:
+        retention = days(f["retention_days"], where + ".retention_days")
+        ai_use = choice(f["ai_use"], AI_USE, where + ".ai_use")
+        for key in ("retention_days", "ai_use"):
+            require(f[key] == facts[key], f"{where}.{key} {f[key]!r} contradicts declared recipient settings"
+                    f" for {recipient!r} ({facts[key]!r})")
+        evidence = array(f["evidence"], where + ".evidence", 64)
+        for n, loc in enumerate(evidence):
             require(isinstance(loc, str) and re.fullmatch(r"[A-Za-z0-9_./-]{1,220}:[1-9][0-9]{0,8}", loc),
-                    f"flow {idx} requires path:line evidence")
-            require(not loc.startswith("/") and ".." not in loc.split("/"), "invalid evidence path")
-        flows.append(Flow(choice(f["data"], reg.data, "flow data"),
-                          choice(f["purpose"], [*reg.purposes, UNATTRIBUTED], "flow purpose"),
+                    f"{where}.evidence[{n}] requires a relative path:line")
+            require(not loc.startswith("/") and ".." not in loc.split("/"), f"{where}.evidence[{n}] invalid path")
+        flows.append(Flow(choice(f["data"], reg.data, where + ".data"),
+                          choice(f["purpose"], [*reg.purposes, UNATTRIBUTED], where + ".purpose"),
                           recipient, retention, ai_use, evidence))
     return flows

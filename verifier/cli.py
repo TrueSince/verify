@@ -4,9 +4,10 @@ import json
 import sys
 import zipfile
 import zlib
+from contextlib import contextmanager
 from pathlib import Path
 
-from . import authoring, bundle, engine, review
+from . import authoring, bundle, engine, report, review
 from .model import observations, policy, read_json, registry, require
 
 
@@ -15,39 +16,6 @@ def load(path):
         raw = stream.read(bundle.LIMIT + 1)
     require(len(raw) <= bundle.LIMIT, "input exceeds 2 MiB")
     return raw
-
-
-def explain(finding, pia):
-    """Show the relevant contract rows. Only Lean decides coverage."""
-    candidates = [a for a in pia.approvals
-                  if finding["recipient"] in a.recipients and finding["purpose"] in a.purposes]
-    if not candidates:
-        print("    No approval pairs this recipient with this purpose.")
-    limits = {"none": "no AI use", "inference": "inference only", "training": "training permitted"}
-    for a in candidates:
-        section = f" · §{a.section}" if a.section else ""
-        print(f"    {a.id} allows {', '.join(a.data)} · up to {a.max_retention_days} days"
-              f" · {limits[a.ai_use]}{section}")
-
-
-def show(record, name=None, pia=None):
-    status = record.get("status") or ("PASS" if record["certified"] else "FAIL")
-    heading = name or record["pia"]
-    suffix = ""
-    if record.get("review"):
-        decisions = [row[key] for row in record["review"]["results"] for key in review.KEYS]
-        suffix = f"  ·  {decisions.count('block')} blocked  ·  {decisions.count('review')} pending"
-    rules = (f"{len(record['failed_rules'])} rules failed" if record['theorems']['pia_well_formed'] is not None
-             else "coverage only · policy rules skipped")
-    print(f"{status}  {heading}  ·  {record['flow_count']} flows  ·  "
-          f"{len(record['violations'])} uncovered  ·  {rules}{suffix}")
-    for finding in record["violations"]:
-        print(f"  {finding['evidence']}  {finding['data']} → {finding['recipient']}"
-              f" ({finding['purpose']})")
-        if pia:
-            explain(finding, pia)
-    for rule in record["failed_rules"]:
-        print(f"  {rule['approval']}  {rule['rule']}")
 
 
 def parser():
@@ -77,88 +45,121 @@ def parser():
     return ap
 
 
+@contextmanager
+def input_file(path):
+    """Attach file context without changing the underlying validation message."""
+    try:
+        yield
+    except ValueError as exc:
+        if getattr(exc, "path", None) is None:
+            exc.path = path
+        raise
+
+
+def read_registry(path, explicit):
+    path = explicit or path.with_name("registry.toml")
+    with input_file(path):
+        return registry(load(path))
+
+
+def save(path, raw):
+    require(len(raw) <= bundle.LIMIT, "expanded contract exceeds 2 MiB")
+    with path.open("xb") as target:
+        target.write(raw)
+
+
+def draft(args):
+    path = args.source
+    reg = read_registry(path, args.registry)
+    with input_file(path):
+        raw = load(path)
+        contract = authoring.draft(raw, path, args.id, reg)
+        result = authoring.readback(contract, reg, raw)
+    out = args.out or path.with_name("pia.draft.toml")
+    save(out, contract)
+    result["output"] = str(out)
+    return result, 0
+
+
+def readback(args):
+    reg = read_registry(args.contract, args.registry)
+    with input_file(args.contract):
+        return authoring.readback(load(args.contract), reg, load(args.source) if args.source else None), 0
+
+
+def write_proof(path, proof):
+    if path:
+        with path.open("x", encoding="utf-8") as target:
+            target.write(proof)
+
+
+def check(args):
+    reg = read_registry(args.flows, args.registry)
+    path = args.policy or args.flows.with_name("pia.toml")
+    with input_file(path):
+        raw = load(path)
+        pia = policy(raw, reg)
+        if args.source:
+            authoring.readback(raw, reg, load(args.source))
+    with input_file(args.flows):
+        rows = read_json(load(args.flows))
+        rows, facts = review.split(rows) if args.review else (rows, None)
+        flows = observations(rows, reg)
+    engine.build()
+    checked, proof = engine.check(reg, pia, flows, facts=facts)
+    result = engine.summary(checked)
+    extra = checked.get("review")
+    status = "PASS" if result["certified"] else "FAIL"
+    if extra:
+        for row in extra["results"]:
+            row["evidence"] = flows[row["flow_index"]].evidence
+        if extra["decision"] == "block":
+            status = "FAIL"
+        elif extra["decision"] == "review" and status == "PASS":
+            status = "REVIEW"
+    result.update(status=status, profile=reg.profile, flow_count=len(flows),
+                  certified=status == "PASS", review=extra)
+    if args.source:
+        result["source_matches"] = True
+    report.annotate(result, pia)
+    write_proof(args.proof, proof)
+    if not args.json:
+        report.show_check(result, pia, flows)
+    return result, {"PASS": 0, "FAIL": 1, "REVIEW": 3}[status]
+
+
+def verify(args):
+    engine.build()
+    results = bundle.verify(args.archive)
+    if not args.json:
+        for record in results:
+            report.show(record, record["case"])
+        print("Reproduced all six reports, including the three expected failures.")
+    return {"reproduced": True, "cases": results}, 0
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
+    commands = {"check": check, "draft": draft, "readback": readback, "verify": verify}
     try:
-        if args.command in ("draft", "readback"):
-            drafting = args.command == "draft"
-            path = args.source if drafting else args.contract
-            reg = registry(load(args.registry or path.with_name("registry.toml")))
-            raw = load(path)
-            if drafting:
-                contract = authoring.draft(raw, path, args.id, reg)
-                require(len(contract) <= bundle.LIMIT, "expanded contract exceeds 2 MiB")
-                out = args.out or path.with_name("pia.draft.toml")
-                result = authoring.readback(contract, reg, raw)
-                with out.open("xb") as target:
-                    target.write(contract)
-                result["output"] = str(out)
-            else:
-                result = authoring.readback(raw, reg, load(args.source) if args.source else None)
-            if args.json:
-                print(json.dumps(result, ensure_ascii=False))
-            else:
-                if drafting:
-                    print(f"Wrote {out}")
-                authoring.describe(result)
-            return 0
-        if args.command == "check":
-            reg = registry(load(args.registry or args.flows.with_name("registry.toml")))
-            raw = load(args.policy or args.flows.with_name("pia.toml"))
-            pia = policy(raw, reg)
-            if args.source:
-                authoring.readback(raw, reg, load(args.source))
-            rows = read_json(load(args.flows))
-            facts = None
-            if args.review:
-                rows, facts = review.split(rows)
-            flows = observations(rows, reg)
-            engine.build()
-            report, proof = engine.check(reg, pia, flows, facts=facts)
-            result = {**engine.summary(report), "flow_count": len(flows)}
-            extra = report.get("review")
-            status = "PASS" if result["certified"] else "FAIL"
-            if extra:
-                if extra["decision"] == "block":
-                    status = "FAIL"
-                elif extra["decision"] == "review" and status != "FAIL":
-                    status = "REVIEW"
-            result.update(status=status, profile=reg.profile, certified=status == "PASS", review=extra)
-            if args.source:
-                result["source_matches"] = True
-            if args.proof:
-                with args.proof.open("x", encoding="utf-8") as target:
-                    target.write(proof)
-            if args.json:
-                print(json.dumps(result))
-            else:
-                show(result, pia=pia)
-                if extra:
-                    for row in extra["results"]:
-                        flow = flows[row["flow_index"]]
-                        for key in review.KEYS:
-                            if row[key] != "clear":
-                                print(f"  {flow.evidence[0]}  {flow.data} → {flow.recipient}"
-                                      f"  {key}  {row[key].upper()}")
-                    print("Lean checked the contract and three evidence checks per flow.")
-                else:
-                    print("Contract only. Use --review for additional evidence checks.")
-            return {"PASS": 0, "FAIL": 1, "REVIEW": 3}[status]
-
-        engine.build()
-        results = bundle.verify(args.archive)
+        result, code = commands[args.command](args)
         if args.json:
-            print(json.dumps({"reproduced": True, "cases": results}))
-        else:
-            for record in results:
-                show(record, record["case"])
-            print("Reproduced all six reports, including the three expected failures.")
-        return 0
+            print(json.dumps(result, ensure_ascii=False))
+        elif args.command in ("draft", "readback"):
+            if "output" in result:
+                print(f"Wrote {result['output']}")
+            authoring.describe(result)
+        return code
     except (ValueError, OSError, KeyError, TypeError, OverflowError, RecursionError,
             zipfile.BadZipFile, zlib.error, EOFError) as exc:
         reason = str(exc) if not isinstance(exc, KeyError) else f"missing input {exc}"
+        path = getattr(exc, "path", None)
         if args.json:
-            print(json.dumps({"error": reason}))
+            error = {"error": reason}
+            if path:
+                error["file"] = str(path)
+            print(json.dumps(error))
         else:
-            print(f"ERROR  {reason}", file=sys.stderr)
+            context = f"{path} · " if path else ""
+            print(f"ERROR  {context}{reason}", file=sys.stderr)
         return 2

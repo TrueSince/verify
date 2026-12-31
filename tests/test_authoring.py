@@ -118,6 +118,23 @@ class Authoring(unittest.TestCase):
         with self.assertRaisesRegex(Invalid, "duplicate value"):
             policy(bad, self.reg)
 
+    def test_diagnostic_identifies_the_input_and_suggests_a_catalog_term(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "typo.json"
+            path.write_bytes((EX / "fixed.json").read_bytes().replace(b"Contact customer", b"Contact costumer"))
+            result = cli("check", path, "--policy", EX / "pia.toml", "--registry", EX / "registry.toml", "--json")
+            self.assertEqual(result.returncode, 2)
+            msg = json.loads(result.stdout)
+            self.assertEqual(msg["file"], str(path))
+            self.assertIn("flows[1].purpose", msg["error"])
+            self.assertIn("Did you mean 'Contact customer'?", msg["error"])
+
+    def test_missing_and_extra_fields_are_identified(self):
+        row = read_json((EX / "fixed.json").read_bytes())[0]
+        row["retention"] = row.pop("retention_days")
+        with self.assertRaisesRegex(Invalid, "missing retention_days.*unexpected 'retention'"):
+            observations([row], self.reg)
+
     def test_show_full_cross_product(self):
         reg = registry(CATALOG + b'''
 [labels.purposes]
@@ -176,6 +193,8 @@ class CheckCoverage(unittest.TestCase):
         self.assertEqual(failed.returncode, 1, failed.stderr)
         self.assertIn("returns.ts:42  Customer.Email → Support logs / EU", failed.stdout)
         self.assertIn("LOG allows Orders.ID, Returns.CaseID · up to 14 days · no AI use · §3.1", failed.stdout)
+        report = json.loads(cli("check", EX / "change.json", "--json").stdout)
+        self.assertEqual(report["violations"][0]["candidates"], [{"id": "LOG", "section": "3.1"}])
         with tempfile.TemporaryDirectory() as tmp:
             proof = Path(tmp) / "Coverage.lean"
             fixed = cli("check", EX / "fixed.json", "--source", PIA, "--proof", proof, "--json")

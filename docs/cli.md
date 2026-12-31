@@ -53,6 +53,10 @@ The example exits with 1. Run in a fresh workspace so the proof path is unused. 
 
 `status` is the overall check result. The historical field `certified` is true only for a pass within the selected scope. `theorems` separates policy validity from flow coverage. `violations` contains uncovered observations and `failed_rules` lists policy failures.
 
+Each violation includes `candidates`, the approval IDs and sections sharing the observation's purpose and recipient. These are clues for the reviewer. None covers the entire flow. Review results also include the observation's `evidence` paths.
+
+For invalid input, read `error` and the optional `file` field. A path such as `flows[1].purpose` refers to the second observation. Suggested spellings never change your inputs.
+
 Check the expected `profile` in CI. In `coverage`, `theorems.pia_well_formed` is null because no example rules ran. With `--source`, a completed check includes `source_matches: true`. Without that option the CLI never opens a document named in the contract. See [the authoring workflow](workflow.md).
 
 When evidence checks run, `review.results` uses zero-based `flow_index` values and `review.decision` summarizes only the additional checks. A null `review` means the command checked the base contract alone. Treat malformed output or a nonzero exit as a stopped check.
