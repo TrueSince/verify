@@ -2,6 +2,8 @@
 
 # TrueSince Verify
 
+[Documentation](https://truesince.ai/docs/) · [Input format](https://truesince.ai/docs/input-format) · [Evidence checks](https://truesince.ai/docs/review) · [CI guide](https://truesince.ai/docs/cli) · [Proof boundary](https://truesince.ai/docs/verification) · [Live demo](https://truesince.ai/#demo)
+
 **Does a new log line still fit the privacy review?**
 
 A support team can store customer emails with tickets. Its logging approval allows account IDs and IP addresses for debugging. A developer adds one more field to the log.
@@ -15,7 +17,14 @@ TrueSince Verify checks observed data flows against a structured privacy impact 
 
 ## Try the change
 
-Install Python 3.11+ and [Elan](https://github.com/leanprover/elan) with `lake` on your PATH. Run from the root of this repository. The first run may download the pinned Lean toolchain. There are no Python dependencies to install.
+Install Python 3.11+ and [Elan](https://github.com/leanprover/elan) with `lake` on your PATH. The first run may download the pinned Lean toolchain. There are no Python dependencies to install.
+
+```sh
+git clone https://github.com/TrueSince/verify.git
+cd verify
+```
+
+From the repository root, try the unapproved change.
 
 ```sh
 ./truesince check examples/support-agent/change.json
@@ -25,7 +34,7 @@ Install Python 3.11+ and [Elan](https://github.com/leanprover/elan) with `lake` 
 FAIL  PIA-142  ·  9 flows  ·  1 uncovered  ·  0 rules failed
   support_agent.py:16  email → datadog (operations_debugging)
     A2 allows account_id, ip_address · up to 15 days · no AI use
-Lean checked both decisions against the supplied facts.
+Contract only. Use --review for additional evidence checks.
 ```
 
 Compare the [log line](examples/support-agent/change/support_agent.py#L16) with [the review](examples/support-agent/pia.md#32-operational-logging) and [approval A2](examples/support-agent/pia.toml#L18). The command exits with code 1. Switch back to the approved fields and check again.
@@ -35,6 +44,17 @@ Compare the [log line](examples/support-agent/change/support_agent.py#L16) with 
 ```
 
 All nine observations pass. Both snapshots use the same policy and registry. Their Python files are included for inspection. The verifier reads the JSON observations, so editing Python alone will leave the result unchanged.
+
+## Check evidence alongside the policy
+
+```sh
+./truesince check examples/reviews/change.json --review
+./truesince check examples/reviews/fixed.json --review
+```
+
+Three fictional flows fit the approvals. One lacks a reviewed Article 9 condition, one conflicts with an active sale or sharing opt-out and one relies on an inactive business associate agreement. The first command exits with 1. The second uses updated evidence and suppresses the opted-out disclosure.
+
+[Read the scope and limitations](docs/review.md) before adapting these checks. The verifier cannot certify compliance with GDPR, CCPA or HIPAA.
 
 ## Keep the proof
 
@@ -62,13 +82,14 @@ Export observations from a scanner, a runtime monitor or a manual review. Use fi
 ./truesince check flows.json --policy pia.toml --registry registry.toml --json
 ```
 
-Without the flags, the CLI looks for the TOML files beside the JSON. See the [input format](docs/input-format.md) for a complete example. No account, API key or hosted service is needed.
+Without the flags, the CLI looks for the TOML files beside the JSON. See the [input format](docs/input-format.md) for a complete example. No account, API key or hosted service is needed. See the [CI guide](docs/cli.md) for exit codes and artifact handling.
 
 | Exit | `check` | `verify` |
 | --- | --- | --- |
-| 0 | Both decisions pass | All six demo reports reproduce |
-| 1 | A policy rule or coverage failed | Unused |
+| 0 | All selected checks pass | All six demo reports reproduce |
+| 1 | Policy, coverage or evidence failed | Unused |
 | 2 | Invalid input, proof or tool error | Invalid archive, mismatch or tool error |
+| 3 | Evidence pending in review mode | Unused |
 
 ## Reproduce the website
 
