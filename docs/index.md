@@ -15,6 +15,22 @@ lake build
 
 The first build can download the Lean version pinned in [lean-toolchain](../lean-toolchain). Subsequent checks run locally. If your shell cannot find Lake, restart it after installing Elan.
 
+## Run with Docker
+
+If you have Docker, clone the repository and run these commands from its root. Docker handles both Python and Lean. The image builds on Linux amd64 and arm64. The build downloads the pinned Lean archive and checks its digest. Checks can then run offline.
+
+```sh
+docker build -t truesince-verify .
+docker run --rm --network=none -v "$PWD:/work:ro" truesince-verify check examples/support-agent/change.json
+docker run --rm --network=none -v "$PWD:/work:ro" truesince-verify check examples/support-agent/fixed.json
+```
+
+The change exits with 1 and the fix with 0. The container reads relative paths under `/work`. To run `init`, `draft` or save a proof, mount a writable directory and use your local user ID. For example, on macOS or Linux run the following from a directory where you want a sample project.
+
+```sh
+docker run --rm --network=none --user "$(id -u):$(id -g)" -v "$PWD:/work" truesince-verify init privacy
+```
+
 ## Catch the change
 
 ```sh

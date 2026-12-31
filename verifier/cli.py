@@ -81,8 +81,9 @@ def init(args):
             stream.write(raw)
     if not args.json:
         print(f"Created a fictional returns project in {directory}. Replace the sample before real use.")
-        print(f"  {shlex.join([sys.argv[0], 'check', str(directory / 'flows.json')])}  # passes")
-        print(f"  {shlex.join([sys.argv[0], 'check', str(directory / 'change.json')])}  # flags email")
+        prefix = [] if engine.PREBUILT else [sys.argv[0]]
+        for name, outcome in (("flows.json", "passes"), ("change.json", "flags email")):
+            print(f"  {shlex.join([*prefix, 'check', str(directory / name)])}  # {outcome}")
     return {"sample": "returns", "files": [str(path) for path in files]}, 0
 
 

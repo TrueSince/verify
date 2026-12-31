@@ -8,6 +8,23 @@ permissions:
   contents: read
 
 jobs:
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build and check the container offline
+        run: |
+          docker build -t truesince-verify .
+          docker run --rm --network=none --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP:/work" truesince-verify init sample
+          run=(docker run --rm --network=none --read-only --tmpfs /tmp -v "$RUNNER_TEMP/sample:/work:ro" truesince-verify)
+          "${run[@]}" check flows.json --source assessment.md
+          status=0
+          "${run[@]}" check change.json || status=$?
+          test "$status" = 1
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

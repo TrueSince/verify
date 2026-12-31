@@ -1,6 +1,7 @@
 """Use the trusted local Lean project. Never invoke Lake inside a supplied archive."""
 from dataclasses import asdict
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -11,6 +12,7 @@ from .model import Invalid, require
 from .render import emit_inputs, flow_literal, website_source
 
 ROOT = Path(__file__).resolve().parents[1]
+PREBUILT = os.environ.get("TRUESINCE_PREBUILT") == "1"
 PREFIX = "PIAC-JSON "
 
 
@@ -26,7 +28,8 @@ def run(*cmd):
 
 
 def build():
-    run("lake", "build", "FormalPia")
+    if not PREBUILT:
+        run("lake", "build", "FormalPia")
 
 
 def module_name(pia, label):
@@ -37,7 +40,8 @@ def _eval(source):
     with tempfile.TemporaryDirectory(prefix="truesince-") as folder:
         filename = Path(folder) / "Replay.lean"
         filename.write_text(source, encoding="utf-8")
-        out = run("lake", "env", "lean", "-DwarningAsError=true", str(filename))
+        command = ["lean"] if PREBUILT else ["lake", "env", "lean"]
+        out = run(*command, "-DwarningAsError=true", str(filename))
     reports = [json.loads(line[len(PREFIX):]) for line in out.splitlines() if line.startswith(PREFIX)]
     require(len(reports) == 1, "expected exactly one Lean report")
     report = reports[0]
