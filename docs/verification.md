@@ -24,6 +24,8 @@ The checker trusts the local source tree, Python, Elan, Lake, Lean and the execu
 
 These labels describe the model's assumptions. The rules cannot determine whether a legal basis or transfer is valid. The fictional registry values in the examples are illustrative and make no claims about actual providers.
 
+The optional [evidence checks](review.md) add three results per observation. Lean checks that every supplied flow has exactly one review row, verifies the list of per-flow decisions and checks the combined result. The input adapter is responsible for associating the right facts with each flow.
+
 ## How coverage works
 
 For every observed flow, the verifier searches for one approval containing that data element, purpose and recipient. Retention and AI use must each be at or below the same approval's ceiling. Evidence identifies an observation for a reviewer. A source location has no bearing on permission.
