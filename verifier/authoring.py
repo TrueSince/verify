@@ -127,4 +127,7 @@ def describe(result):
             print(f"  {dim.capitalize()} label · {group}")
         if row["combinations"] > 1:
             print(f"  Review all {row['combinations']} combinations in this approval.")
-    print("\nReadback only. Compare every permission to the PIA before approval.")
+    if result["status"] == "draft":
+        print("\nReadback only. Compare every permission to the PIA before approval.")
+    else:
+        print("\nReadback only. Use 'truesince check' to verify observed flows.")

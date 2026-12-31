@@ -82,6 +82,42 @@ class Authoring(unittest.TestCase):
         reordered = registry(CATALOG.replace(b'"Orders.ID", "Returns.CaseID"', b'"Returns.CaseID", "Orders.ID"'))
         self.assertTrue(authoring.readback(CONTRACT, reordered, PIA.read_bytes())["source_matches"])
 
+    def test_label_diff_when_a_catalog_key_is_retired(self):
+        changed = CATALOG.replace(b"Returns.CaseID", b"Returns.Reference")
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "registry.toml"
+            catalog.write_bytes(changed)
+            for cmd, path in (("readback", EX / "pia.toml"), ("check", EX / "fixed.json")):
+                result = cli(cmd, path, "--registry", catalog, "--source", PIA, "--json")
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(json.loads(result.stdout)["error"],
+                                 "LOG §3.1 · data_label 'Support / references' membership changed. "
+                                 "Added Returns.Reference. Removed Returns.CaseID. Review the contract again.")
+
+    def test_referenced_purpose_and_recipient_groups_are_pinned(self):
+        catalog = CATALOG + b'''
+[labels.purposes]
+"Support purposes" = ["Troubleshoot returns"]
+[labels.recipients]
+"Log sinks" = ["Support logs / EU"]
+'''
+        src = CSV.read_bytes().replace(b'Troubleshoot returns,Support logs / EU',
+                                       b'@Support purposes,@Log sinks')
+        reg = registry(catalog)
+        raw = authoring.draft(src, CSV, "RET-42", reg).replace(b'"draft"', b'"approved"')
+        self.assertEqual(policy(raw, reg).approvals, policy(CONTRACT, self.reg).approvals)
+        for original, addition, field in [(b'Troubleshoot returns', b'Contact customer', 'purpose_label'),
+                                          (b'Support logs / EU', b'Returns CRM', 'recipient_label')]:
+            changed = catalog.replace(b'= ["' + original + b'"]',
+                                      b'= ["' + original + b'", "' + addition + b'"]')
+            with self.assertRaisesRegex(Invalid, field + ".*Added " + addition.decode()):
+                policy(raw, registry(changed))
+
+    def test_snapshot_duplicates_cannot_hide_in_a_set(self):
+        bad = CONTRACT.replace(b'["Orders.ID",', b'["Orders.ID", "Orders.ID",')
+        with self.assertRaisesRegex(Invalid, "duplicate value"):
+            policy(bad, self.reg)
+
     def test_show_full_cross_product(self):
         reg = registry(CATALOG + b'''
 [labels.purposes]

@@ -175,12 +175,22 @@ def label_members(reg, dim, name):
 
 
 def _dimension(a, reg, dim):
-    entries = many(a.get(dim), getattr(reg, dim), "approval " + dim)
     field = DIMENSIONS[dim]
-    if field in a:
-        current = label_members(reg, dim, a[field])
-        require(set(entries) == set(current),
-                f"{a['id']}: {field} {a[field]!r} membership changed. Review the contract again.")
+    if field not in a:
+        return many(a.get(dim), getattr(reg, dim), "approval " + dim)
+    # A retired key may be absent from the new catalog. Compare the snapshot
+    # to the validated label before attempting a lookup of individual members.
+    entries = [term(v, dim) for v in array(a.get(dim), "approval " + dim)]
+    reviewed = set(entries)
+    require(len(entries) == len(reviewed), f"duplicate value in approval {dim}")
+    current = set(label_members(reg, dim, a[field]))
+    if current != reviewed:
+        section = f" §{a['section']}" if "section" in a else ""
+        changes = [f"{a['id']}{section} · {field} {a[field]!r} membership changed."]
+        for action, values in (("Added", current - reviewed), ("Removed", reviewed - current)):
+            if values:
+                changes.append(f"{action} {', '.join(sorted(values))}.")
+        raise Invalid(" ".join([*changes, "Review the contract again."]))
     return entries
 
 

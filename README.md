@@ -15,16 +15,21 @@ A support team can store customer emails with tickets. Its logging approval allo
 
 TrueSince Verify checks observed data flows against a structured privacy impact assessment (PIA). A single approval must cover the data, purpose, destination, retention period **and** AI use. Combining the email permission from ticket storage with the destination from logging would be a mistake.
 
-## Try the change
+## Inspect an approval with Python
 
-Install Python 3.11+ and [Elan](https://github.com/leanprover/elan) with `lake` on your PATH. The first run may download the pinned Lean toolchain. There are no Python dependencies to install.
+Start with Python 3.11 or later. You can inspect the contract and its source without installing packages or Lean.
 
 ```sh
 git clone https://github.com/TrueSince/verify.git
 cd verify
+./truesince readback examples/returns/pia.toml --source examples/returns/assessment.md
 ```
 
-From the repository root, try the unapproved change.
+In this [returns assessment](examples/returns/assessment.md), the team's `Support / references` label covers order and case IDs. Try adding `"Customer.Email"` to that list in a **copy** of [registry.toml](examples/returns/registry.toml). Rerun the command with `--registry PATH_TO_COPY`. The CLI names the changed label, the added field and the approval that needs review. Readback inspects permissions. Use `check` to verify observed flows.
+
+## Check the log change
+
+Install [Elan](https://github.com/leanprover/elan) with `lake` on your PATH. The first check may download the pinned Lean toolchain. From the repository root, try the unapproved support agent change.
 
 ```sh
 ./truesince check examples/support-agent/change.json
