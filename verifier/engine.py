@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import review
 from .model import Invalid, require
 from .render import emit_inputs, flow_literal, website_source
 
@@ -39,10 +40,13 @@ def _eval(source):
         out = run("lake", "env", "lean", "-DwarningAsError=true", str(filename))
     reports = [json.loads(line[len(PREFIX):]) for line in out.splitlines() if line.startswith(PREFIX)]
     require(len(reports) == 1, "expected exactly one Lean report")
-    return reports[0]
+    report = reports[0]
+    if any(line.startswith(review.PREFIX) for line in out.splitlines()):
+        report["review"] = review.parse(out, report["flow_count"])
+    return report
 
 
-def check(reg, pia, flows, *, label="case", expected_source=None):
+def check(reg, pia, flows, *, label="case", expected_source=None, facts=None):
     """Rebuild the report, then make Lean's kernel check both decisions.
 
     A negative result has its own proof. A failed Lean process is always an error.
@@ -54,6 +58,8 @@ def check(reg, pia, flows, *, label="case", expected_source=None):
         require(website_source(reg, pia, flows, ns) == expected_source,
                 f"{label}: generated Lean disagrees with inputs")
     header = emit_inputs(reg, pia, flows, ns)
+    if facts is not None:
+        header += review.definitions(facts, len(flows))
     end = f"end {ns}\n"
     report = _eval(header + end)
     require(report["flow_count"] == len(flows) and report["pia"] == pia.id, "unexpected Lean report")
@@ -78,6 +84,9 @@ def check(reg, pia, flows, *, label="case", expected_source=None):
     require(finding is None, "unrecognized violation in Lean report")
     items = ",\n".join(expected)
     proof += f"theorem exact_violations : violations pia flows = [\n{items}\n] := by rfl\n"
+    if facts is not None:
+        require("review" in report, "missing evidence decisions")
+        proof += review.theorems(report["review"])
     proof += end
     require(_eval(proof) == report, "Lean output changed during proof verification")
     return report, proof

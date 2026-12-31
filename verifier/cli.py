@@ -6,7 +6,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from . import bundle, engine
+from . import bundle, engine, review
 from .model import observations, policy, read_json, registry, require
 
 
@@ -30,10 +30,14 @@ def explain(finding, pia):
 
 
 def show(record, name=None, pia=None):
-    status = "PASS" if record["certified"] else "FAIL"
+    status = record.get("status") or ("PASS" if record["certified"] else "FAIL")
     heading = name or record["pia"]
+    suffix = ""
+    if record.get("review"):
+        decisions = [row[key] for row in record["review"]["results"] for key in review.KEYS]
+        suffix = f"  ·  {decisions.count('block')} blocked  ·  {decisions.count('review')} pending"
     print(f"{status}  {heading}  ·  {record['flow_count']} flows  ·  "
-          f"{len(record['violations'])} uncovered  ·  {len(record['failed_rules'])} rules failed")
+          f"{len(record['violations'])} uncovered  ·  {len(record['failed_rules'])} rules failed{suffix}")
     for finding in record["violations"]:
         print(f"  {finding['evidence']}  {finding['data']} → {finding['recipient']}"
               f" ({finding['purpose']})")
@@ -51,6 +55,8 @@ def parser():
     check.add_argument("--registry", type=Path, help="default: registry.toml beside the observations")
     check.add_argument("--policy", type=Path, help="default: pia.toml beside the observations")
     check.add_argument("--proof", type=Path, help="write a replayable Lean proof to a new file")
+    check.add_argument("--review", action="store_true",
+                       help="require a scope decision or evidence for three additional checks per flow")
     verify = sub.add_parser("verify", help="reproduce all six reports in a TrueSince demo ZIP")
     verify.add_argument("archive", type=Path)
     for cmd in (check, verify):
@@ -64,10 +70,22 @@ def main(argv=None):
         if args.command == "check":
             reg = registry(load(args.registry or args.flows.with_name("registry.toml")))
             pia = policy(load(args.policy or args.flows.with_name("pia.toml")), reg)
-            flows = observations(read_json(load(args.flows)), reg)
+            rows = read_json(load(args.flows))
+            facts = None
+            if args.review:
+                rows, facts = review.split(rows)
+            flows = observations(rows, reg)
             engine.build()
-            report, proof = engine.check(reg, pia, flows)
+            report, proof = engine.check(reg, pia, flows, facts=facts)
             result = {**engine.summary(report), "flow_count": len(flows)}
+            extra = report.get("review")
+            status = "PASS" if result["certified"] else "FAIL"
+            if extra:
+                if extra["decision"] == "block":
+                    status = "FAIL"
+                elif extra["decision"] == "review" and status != "FAIL":
+                    status = "REVIEW"
+            result.update(status=status, certified=status == "PASS", review=extra)
             if args.proof:
                 with args.proof.open("x", encoding="utf-8") as target:
                     target.write(proof)
@@ -75,8 +93,17 @@ def main(argv=None):
                 print(json.dumps(result))
             else:
                 show(result, pia=pia)
-                print("Lean checked both decisions against the supplied facts.")
-            return 0 if result["certified"] else 1
+                if extra:
+                    for row in extra["results"]:
+                        flow = flows[row["flow_index"]]
+                        for key in review.KEYS:
+                            if row[key] != "clear":
+                                print(f"  {flow.evidence[0]}  {flow.data} → {flow.recipient}"
+                                      f"  {key}  {row[key].upper()}")
+                    print("Lean checked the contract and three evidence checks per flow.")
+                else:
+                    print("Contract only. Use --review for additional evidence checks.")
+            return {"PASS": 0, "FAIL": 1, "REVIEW": 3}[status]
 
         engine.build()
         results = bundle.verify(args.archive)

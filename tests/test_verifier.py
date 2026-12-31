@@ -249,3 +249,74 @@ ai_use = "none"
             result = run_cli("check", "flows.json", cwd=folder)
             self.assertEqual(result.returncode, 2)
             self.assertIn("contradicts declared recipient settings", result.stderr)
+
+
+class ReviewChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ex = ROOT / "examples" / "reviews"
+        cls.rows = read_json((cls.ex / "change.json").read_bytes())
+
+    def test_contextual_decisions_are_proven_and_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Proof.lean"
+            r = run_cli("check", self.ex / "change.json", "--review", "--proof", path, "--json")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            result = json.loads(r.stdout)
+            self.assertTrue(all(result["theorems"].values()))
+            self.assertEqual(result["status"], "FAIL")
+            self.assertFalse(result["certified"])
+            rows = result["review"]["results"]
+            self.assertEqual(rows[0]["gdpr_special"], "review")
+            self.assertEqual(rows[1]["ccpa_sale_sharing"], "block")
+            self.assertEqual(rows[2]["hipaa_agreement"], "block")
+            source = path.read_text()
+            self.assertIn("theorem one_review_per_flow", source)
+            self.assertIn("theorem exact_assessments", source)
+            self.assertIn("Review.combine assessments = .block", source)
+            engine.run("lake", "env", "lean", str(path))
+            claimed = source.replace("Review.combine assessments = .block",
+                                     "Review.combine assessments = .clear")
+            with self.assertRaisesRegex(Invalid, "Lean verification failed"):
+                engine._eval(claimed)
+
+    def test_omitted_reviews_need_attention(self):
+        r = run_cli("check", EX / "fixed.json", "--review", "--json")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertEqual(data["status"], "REVIEW")
+        self.assertFalse(data["certified"])
+        self.assertEqual(len(data["review"]["results"]), 9)
+
+    def test_complete_review_and_suppression_of_opted_out_flow(self):
+        r = run_cli("check", self.ex / "fixed.json", "--review", "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        result = json.loads(r.stdout)
+        self.assertEqual(result["review"]["decision"], "clear")
+        self.assertTrue(result["certified"])
+        self.assertEqual(result["flow_count"], 2)
+
+    def test_review_metadata_cannot_be_silently_ignored(self):
+        r = run_cli("check", self.ex / "fixed.json", "--json")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("error", json.loads(r.stdout))
+
+    def test_only_whitelisted_review_facts_are_rendered(self):
+        from verifier import review
+        for invalid in [{"gdpr_special": {"approval": "A1", "article_9": "k", "ref": "ref"}},
+                        {"gdpr_special": {"excluded_by": "scope\n#eval invalid"}},
+                        {"ccpa_sale_sharing": {"opted_out": 0, "ref": "ref"}},
+                        {"hipaa_agreement": {"in_force": "yes", "ref": "ref"}},
+                        {"unknown": None}]:
+            with self.subTest(invalid=invalid), self.assertRaises(Invalid):
+                review.split([{"review": invalid}])
+
+    def test_other_approval_cannot_supply_evidence(self):
+        from verifier import review
+        row = self.rows[0]
+        data = {**row["review"], "gdpr_special": {"approval": "A2", "article_9": "b", "ref": "Ref"}}
+        values, facts = review.split([{**row, "review": data}])
+        reg = registry((self.ex / "registry.toml").read_bytes())
+        pia = policy((self.ex / "pia.toml").read_bytes(), reg)
+        report, _ = engine.check(reg, pia, observations(values, reg), facts=facts)
+        self.assertEqual(report["review"]["decision"], "block")

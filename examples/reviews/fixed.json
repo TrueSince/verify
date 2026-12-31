@@ -1,0 +1,47 @@
+[
+  {
+    "data": "absence_reason",
+    "purpose": "benefits",
+    "recipient": "benefits_system",
+    "retention_days": 30,
+    "ai_use": "none",
+    "evidence": [
+      "leave.py:9"
+    ],
+    "review": {
+      "gdpr_special": {
+        "approval": "A1",
+        "article_9": "b",
+        "ref": "Benefits-13"
+      },
+      "ccpa_sale_sharing": {
+        "excluded_by": "Scope-1"
+      },
+      "hipaa_agreement": {
+        "excluded_by": "Scope-1"
+      }
+    }
+  },
+  {
+    "data": "claim_id",
+    "purpose": "claims",
+    "recipient": "claims_processor",
+    "retention_days": 30,
+    "ai_use": "none",
+    "evidence": [
+      "claims.py:45"
+    ],
+    "review": {
+      "gdpr_special": {
+        "excluded_by": "Scope-3"
+      },
+      "ccpa_sale_sharing": {
+        "excluded_by": "Scope-3"
+      },
+      "hipaa_agreement": {
+        "in_force": true,
+        "ref": "BAA-8"
+      }
+    }
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "data": "absence_reason",
+    "purpose": "benefits",
+    "recipient": "benefits_system",
+    "retention_days": 30,
+    "ai_use": "none",
+    "evidence": ["leave.py:9"],
+    "review": {
+      "gdpr_special": {"approval": "A1", "article_9": null, "ref": "Benefits-12"},
+      "ccpa_sale_sharing": {"excluded_by": "Scope-1"},
+      "hipaa_agreement": {"excluded_by": "Scope-1"}
+    }
+  },
+  {
+    "data": "advertising_id",
+    "purpose": "advertising",
+    "recipient": "ad_platform",
+    "retention_days": 7,
+    "ai_use": "none",
+    "evidence": ["ads.py:22"],
+    "review": {
+      "gdpr_special": {"excluded_by": "Scope-2"},
+      "ccpa_sale_sharing": {"opted_out": true, "ref": "GPC-74"},
+      "hipaa_agreement": {"excluded_by": "Scope-2"}
+    }
+  },
+  {
+    "data": "claim_id",
+    "purpose": "claims",
+    "recipient": "claims_processor",
+    "retention_days": 30,
+    "ai_use": "none",
+    "evidence": ["claims.py:45"],
+    "review": {
+      "gdpr_special": {"excluded_by": "Scope-3"},
+      "ccpa_sale_sharing": {"excluded_by": "Scope-3"},
+      "hipaa_agreement": {"in_force": false, "ref": "BAA-7"}
+    }
+  }
+]

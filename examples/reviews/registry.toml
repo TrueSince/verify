@@ -1,0 +1,34 @@
+[company]
+max_retention_days = 90
+
+[data.absence_reason]
+sensitivity = "special"
+[data.advertising_id]
+sensitivity = "standard"
+[data.claim_id]
+sensitivity = "standard"
+
+[purposes.benefits]
+[purposes.advertising]
+[purposes.claims]
+
+[recipients.benefits_system]
+kind = "internal"
+region = "eea"
+transfer = "none"
+retention_days = 30
+ai_use = "none"
+
+[recipients.ad_platform]
+kind = "third_party"
+region = "eea"
+transfer = "none"
+retention_days = 7
+ai_use = "none"
+
+[recipients.claims_processor]
+kind = "processor"
+region = "us"
+transfer = "scc"
+retention_days = 30
+ai_use = "none"

@@ -1,0 +1,31 @@
+# Three separate fictional review scenarios under one example policy.
+[pia]
+id = "Evidence-1"
+status = "approved"
+
+[[approvals]]
+id = "A1"
+data = ["absence_reason"]
+purposes = ["benefits"]
+recipients = ["benefits_system"]
+legal_basis = "legal_obligation"
+max_retention_days = 30
+ai_use = "none"
+
+[[approvals]]
+id = "A2"
+data = ["advertising_id"]
+purposes = ["advertising"]
+recipients = ["ad_platform"]
+legal_basis = "consent"
+max_retention_days = 7
+ai_use = "none"
+
+[[approvals]]
+id = "A3"
+data = ["claim_id"]
+purposes = ["claims"]
+recipients = ["claims_processor"]
+legal_basis = "contract"
+max_retention_days = 30
+ai_use = "none"
