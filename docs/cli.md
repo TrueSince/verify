@@ -17,6 +17,7 @@ Run `./truesince init privacy` to create a project with a fictional, approved ex
 | `init [DIRECTORY]` | Create a sample project in the specified directory, defaulting to `privacy`. |
 | `draft SOURCE --id ID` | Create `pia.draft.toml` beside a marked Markdown or CSV source. Use `--out FILE` for a new path. Existing files are protected. |
 | `readback CONTRACT` | Display the expanded permissions of a draft or approved TOML contract. |
+| `import-lineage EXPORT --format FORMAT --mapping FILE --out FILE` | Convert [OpenLineage or Databricks column lineage](lineage.md) to a new observations file. The registry defaults to the mapping directory. Run `check` separately. |
 | `check FLOWS` | Read a JSON array of observations. |
 | `diff OLD NEW` | Compare approved baseline and proposed TOML permissions. Optionally save a proof with `--proof`. |
 | `--source FILE` | With `readback` or `check`, require the source digest and all decision rows to match. Supply the marked Markdown or CSV explicitly. |
@@ -57,7 +58,7 @@ The [proof](verification.md) concerns the five permission dimensions only. Revie
 | 2 | Input, toolchain, proof or replay error | Correct the problem and rerun. |
 | 3 | Additional evidence is pending | Request review and keep the change on hold. |
 
-Successful `draft` and `readback` commands return 0 for successful preparation or inspection only. They return 2 on an input or file error. A successful ZIP replay includes three deliberately failing examples. Use `check` to decide whether your observations pass.
+`draft`, `readback` and `import-lineage` return 0 for successful preparation or inspection only. They return 2 on an input or file error. A successful ZIP replay includes three deliberately failing examples. Use `check` to decide whether your observations pass.
 
 ## GitHub Action
 

@@ -61,7 +61,7 @@ The command exits with **1**. Compare [line 16](../examples/support-agent/change
 
 The [fixed log](../examples/support-agent/fixed/support_agent.py#L16) uses the approved fields. All nine observations now pass with the same policy and registry.
 
-The CLI reads observations supplied as JSON. The Python files illustrate the source behind this example. To check a change to your own application, regenerate observations with your scanner or runtime monitor.
+The CLI reads observations supplied as JSON. The Python files illustrate the source behind this example. To check a change to your own application, supply fresh observations from your existing tools or [import column lineage](lineage.md) from OpenLineage or Databricks Unity Catalog.
 
 ## Keep a proof
 

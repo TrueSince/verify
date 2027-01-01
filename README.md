@@ -18,6 +18,8 @@ A support team may keep email in the ticket database. Its logging approval allow
 
 TrueSince Verify checks observed data flows against a structured privacy impact assessment (PIA). One approval must cover the field, purpose, recipient, retention and AI use together. Lean 4 checks the verdict and the exact list of uncovered flows.
 
+Already collect column lineage? [Import OpenLineage events or Databricks Unity Catalog CSV](docs/lineage.md) with the experimental CLI, then check the resulting observations locally or in CI.
+
 ## Check a pull request
 
 Compare two one-line changes in the [example returns service](https://github.com/TrueSince/verify-example). [Logging a case ID passes](https://github.com/TrueSince/verify-example/pull/1). [Logging a customer email fails](https://github.com/TrueSince/verify-example/pull/2/files). The annotation cites the section of the privacy review that covers the log.

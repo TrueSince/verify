@@ -2,6 +2,8 @@
 
 Three UTF-8 files are enough. This example permits a 14-day event log containing an account ID. The registry also knows about email addresses. Adding an address to the event would require a separate review.
 
+You can generate `flows.json` from an [OpenLineage or Databricks column export](lineage.md) or supply the array below from your own tools.
+
 ## Choose a profile
 
 The **example** profile is the default for existing files. It checks coverage and the [six example rules](verification.md). The complete three-file example below uses this profile.
