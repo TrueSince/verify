@@ -7,7 +7,7 @@ import zlib
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import authoring, bundle, diff, engine, report, review
+from . import authoring, bundle, diff, engine, lineage, report, review
 from .model import observations, policy, read_json, registry, require
 
 
@@ -38,6 +38,13 @@ def parser():
 
     inspect = add("readback", readback, "inspect the scope of a draft or approved contract")
     inspect.add_argument("contract", type=Path)
+
+    convert = add("import-lineage", import_lineage, "convert a column lineage export into observations")
+    convert.add_argument("export", type=Path, help="workspace-relative export path used for evidence")
+    convert.add_argument("--format", choices=lineage.FORMATS, required=True)
+    convert.add_argument("--mapping", type=Path, required=True, help="reviewed TOML column mappings")
+    convert.add_argument("--registry", type=Path, help="default: registry.toml beside the mapping")
+    convert.add_argument("--out", type=Path, required=True, help="new JSON file for check")
 
     check_flows = add("check", check, "check observed flows against an approved contract")
     check_flows.add_argument("flows", type=Path, help="JSON array of observations")
@@ -115,6 +122,23 @@ def draft(args):
         stream.write(contract)
     result["output"] = str(out)
     emit(args, result, authoring.describe)
+    return 0
+
+
+def import_lineage(args):
+    reg = read_registry(args.mapping, args.registry)
+    with input_file(args.mapping):
+        routes = lineage.mapping(load(args.mapping), args.format, reg)
+    with input_file(args.export):
+        rows = lineage.convert(load(args.export), args.export, args.format, routes, reg)
+        raw = (json.dumps(rows, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        require(len(raw) <= bundle.LIMIT, "observations exceed 2 MiB")
+    with args.out.open("xb") as stream:
+        stream.write(raw)
+    if args.json:
+        print(json.dumps({"output": str(args.out), "observations": len(rows)}))
+    else:
+        print(f"Wrote {len(rows)} observations to {args.out}. Run check to verify them.")
     return 0
 
 

@@ -1,0 +1,9 @@
+[[routes]]
+job = ["820", "JOB", "42"]
+destination = ["store.support.debug_log"]
+purpose = "Troubleshoot returns"
+recipient = "Support logs / EU"
+columns = [
+  { source = ["store.raw.returns", "order_id"], target = "order_id", data = "Orders.ID" },
+  { source = ["store.raw.returns", "email"], target = "email", data = "Customer.Email" },
+]
