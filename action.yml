@@ -1,8 +1,12 @@
 name: TrueSince Verify
-description: Check observed data flows against a privacy contract and annotate source lines.
+author: TrueSince
+description: Check observed data flows against privacy approvals and flag uncovered source lines on pull requests.
+branding:
+  icon: shield
+  color: blue
 inputs:
   flows:
-    description: Observations JSON path relative to the workspace.
+    description: Workspace-relative JSON file of observed data flows from a scanner, monitor or review.
     required: true
   policy:
     description: Approved TOML contract (defaults to pia.toml beside the observations).

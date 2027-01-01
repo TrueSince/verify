@@ -15,7 +15,21 @@ A support team may keep email in the ticket database. Its logging approval allow
 
 TrueSince Verify checks observed data flows against a structured privacy impact assessment (PIA). One approval must cover the field, purpose, recipient, retention and AI use together. Lean 4 checks the verdict and the exact list of uncovered flows.
 
-## Catch the change
+## Check a pull request
+
+On a Linux runner with Docker and Python 3, add this step after checking out the proposed change in `candidate/` and the trusted base revision in `baseline/`. The [complete workflow](https://truesince.ai/docs/cli#github-action) includes both checkouts and read-only permissions.
+
+```yaml
+- uses: TrueSince/verify@8f1ff0cc5b3e9c5fcd40f7ac877780176b0be4ce
+  with:
+    flows: candidate/privacy/flows.json
+    policy: baseline/privacy/pia.toml
+    registry: baseline/privacy/registry.toml
+```
+
+Supply fresh observations from a scanner, runtime monitor or reviewer. The Action checks that export and annotates uncovered flows at the first reported source line. It needs no write token. The job succeeds only on `PASS`. Its `status` output distinguishes `FAIL`, `REVIEW` and `ERROR`.
+
+## Try the log change locally
 
 ```sh
 git clone https://github.com/TrueSince/verify.git
@@ -44,7 +58,7 @@ Contract only. Use --review for additional evidence checks.
 
 Exit 1 is expected. Compare [the log line](examples/support-agent/change/support_agent.py#L16) with [approval A2](examples/support-agent/pia.toml#L18). Replace `change.json` with `fixed.json` to see all nine observations pass.
 
-The verifier reads JSON exported by a scanner, runtime monitor or reviewer. The Python sources illustrate the observations. Editing source alone won't change the verdict.
+The Python sources illustrate the observations. Editing source alone won't change the verdict.
 
 ## Start a project
 
@@ -65,7 +79,7 @@ Try adding `"Customer.Email"` to the `Support / references` group in the new `pr
 | Check additional evidence | `./truesince check examples/reviews/change.json --review` | [Review examples](https://truesince.ai/docs/review) |
 | Replay the six demo results | `./truesince verify tests/fixtures/website-evidence.zip` | [Proof boundary](https://truesince.ai/docs/verification) |
 
-Keep actual customer values out of these files. Review the policy and catalog independently of application changes. The [GitHub Action](action.yml) can flag violations at their source lines without a write token.
+Keep actual customer values out of these files. Review the policy and catalog independently of application changes.
 
 ## Inspect a proof
 
