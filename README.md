@@ -2,7 +2,10 @@
 
 # TrueSince Verify
 
-[![Verify](https://github.com/TrueSince/verify/actions/workflows/verify.yml/badge.svg)](https://github.com/TrueSince/verify/actions/workflows/verify.yml) · [Documentation](https://truesince.ai/docs/) · [GitHub Action](https://truesince.ai/docs/cli#github-action) · [Live demo](https://truesince.ai/#demo)
+[![Verify](https://github.com/TrueSince/verify/actions/workflows/verify.yml/badge.svg)](https://github.com/TrueSince/verify/actions/workflows/verify.yml)
+[![GitHub Marketplace](https://img.shields.io/github/v/release/TrueSince/verify?label=Marketplace&logo=github&color=214af5&logoColor=white)](https://github.com/marketplace/actions/truesince-verify)
+
+[Documentation](https://truesince.ai/docs/) · [GitHub Action](https://truesince.ai/docs/cli#github-action) · [Live demo](https://truesince.ai/#demo)
 
 **Does a new log line still fit the privacy review?**
 
@@ -20,7 +23,7 @@ TrueSince Verify checks observed data flows against a structured privacy impact 
 On a Linux runner with Docker and Python 3, add this step after checking out the proposed change in `candidate/` and the trusted base revision in `baseline/`. The [complete workflow](https://truesince.ai/docs/cli#github-action) includes both checkouts and read-only permissions.
 
 ```yaml
-- uses: TrueSince/verify@8f1ff0cc5b3e9c5fcd40f7ac877780176b0be4ce
+- uses: TrueSince/verify@e72558886b3999b87464f7ef51f374c86998edc6 # v0.1.0
   with:
     flows: candidate/privacy/flows.json
     policy: baseline/privacy/pia.toml

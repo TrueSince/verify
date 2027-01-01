@@ -61,7 +61,7 @@ Successful `draft` and `readback` commands return 0 for successful preparation o
 
 ## GitHub Action
 
-The [TrueSince Action](../action.yml) builds the pinned verifier with Docker on a Linux runner. It mounts the workspace read-only and runs the check offline. It reports source annotations through the workflow log. It needs no write token. A violation points to the first evidence path with the relevant approval references.
+The [TrueSince Verify Action](https://github.com/marketplace/actions/truesince-verify) builds the pinned verifier with Docker on a Linux runner. It mounts the workspace read-only and runs the check offline. It reports source annotations through the workflow log. It needs no write token. A violation points to the first evidence path with the relevant approval references.
 
 Supply a workspace-relative `flows` path. The optional `policy`, `registry`, `source` and `review` inputs correspond to the CLI flags. Use `source-root` when the evidence paths are relative to a subdirectory of the checkout. Only `PASS` succeeds. The `status` output also distinguishes `FAIL`, `REVIEW` and `ERROR`.
 
@@ -85,7 +85,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: baseline
           persist-credentials: false
-      - uses: TrueSince/verify@d4c88a5e1dfe409c0379322d92616698459543c3
+      - uses: TrueSince/verify@e72558886b3999b87464f7ef51f374c86998edc6 # v0.1.0
         with:
           flows: candidate/privacy/flows.json
           policy: baseline/privacy/pia.toml
