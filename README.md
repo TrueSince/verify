@@ -20,6 +20,8 @@ TrueSince Verify checks observed data flows against a structured privacy impact 
 
 ## Check a pull request
 
+Compare two one-line changes in the [example returns service](https://github.com/TrueSince/verify-example). [Logging a case ID passes](https://github.com/TrueSince/verify-example/pull/1). [Logging a customer email fails](https://github.com/TrueSince/verify-example/pull/2/files). The annotation cites the section of the privacy review that covers the log.
+
 On a Linux runner with Docker and Python 3, add this step after checking out the proposed change in `candidate/` and the trusted base revision in `baseline/`. The [complete workflow](https://truesince.ai/docs/cli#github-action) includes both checkouts and read-only permissions.
 
 ```yaml

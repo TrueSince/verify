@@ -61,6 +61,8 @@ Successful `draft` and `readback` commands return 0 for successful preparation o
 
 ## GitHub Action
 
+The [example returns service](https://github.com/TrueSince/verify-example) generates fresh observations from two Python calls using a small, service-specific [exporter](https://github.com/TrueSince/verify-example/blob/main/observe.py). Compare the [approved case ID](https://github.com/TrueSince/verify-example/pull/1) with the [flagged email](https://github.com/TrueSince/verify-example/pull/2/files). Both changes keep the email in the CRM. Only the second sends it to the log.
+
 The [TrueSince Verify Action](https://github.com/marketplace/actions/truesince-verify) builds the pinned verifier with Docker on a Linux runner. It mounts the workspace read-only and runs the check offline. It reports source annotations through the workflow log. It needs no write token. A violation points to the first evidence path with the relevant approval references.
 
 Supply a workspace-relative `flows` path. The optional `policy`, `registry`, `source` and `review` inputs correspond to the CLI flags. Use `source-root` when the evidence paths are relative to a subdirectory of the checkout. Only `PASS` succeeds. The `status` output also distinguishes `FAIL`, `REVIEW` and `ERROR`.
